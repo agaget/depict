@@ -1,0 +1,523 @@
+#################################################
+###################TIMING EDITOR#################
+#################################################
+
+
+####################################
+############ Sequence ##############
+####################################
+
+##### Configuration sequence #####
+## * Log for the SNL sequence of the TMG * ##
+record(lso, "$(PREFIX):Msg") {
+        field(SIZV,"1024")
+        field(LEN,"1024")
+}
+##
+record(mbbo, "$(PREFIX):BeamModeSet") {
+    field(DESC, "description")
+    field(ZRST, "STOP")        field(ZRVL, "0")
+    field(ONST, "PILOTBEAM")   field(ONVL, "1")
+    field(TWST, "TUNABLE")     field(TWVL, "2")
+    field(THST, "RFCOND")      field(THVL, "3")
+}
+record(mbbi, "$(PREFIX):BeamModeStat") {
+    field(DESC, "description")
+    field(ZRST, "STOP")        field(ZRVL, "0")
+    field(ONST, "PILOTBEAM")   field(ONVL, "1")
+    field(TWST, "TUNABLE")     field(TWVL, "2")
+    field(THST, "RFCOND")      field(THVL, "3")
+}
+
+#Main Beam Presence
+record(ao, "$(PREFIX):BPresWidthSet") {
+        field(EGU, "µs")
+        field(DRVL,"0")
+        field(DRVH,"1000000000")
+}
+#Main RF Gate
+record(ao, "$(PREFIX):RFGateWidthSet") {
+        field(EGU, "µs")
+        field(DRVL,"0")
+        field(DRVH,"1000000000")
+}
+#Main Chopper
+record(ao, "$(PREFIX):ChopperWidthSet") {
+        field(EGU, "µs")
+        field(DRVL,"0")
+        field(DRVH,"1000000000")
+}
+
+
+record(dfanout, "$(PREFIX):BPresWidthRb") {
+    field(DOL, "$(PREFIX):BPresWidthSet")
+    field(OMSL, "closed_loop")
+    field(SELM, "Mask")
+    field(SELL, "$(PREFIX):MaskStat")
+    field(OUTA, "$(EVRSBCT):BPresWidthSet PP")
+    field(OUTB, "$(EVRLLRF):BPresWidthSet PP")
+    field(OUTC, "$(EVRLLRFCM1)1:BPresWidthSet PP")
+    field(OUTD, "$(EVRLLRFCM2)1:BPresWidthSet PP")
+    field(OUTE, "$(EVRLLRFCM3)1:BPresWidthSet PP")
+    field(OUTF, "$(EVRLLRFCM4)1:BPresWidthSet PP")
+    field(OUTG, "INJ-TIM:TIM-EVR-1:DlyGen5-Width-SP PP")
+    field(OUTH, "$(EVRBPM):BPresWidthSet PP")
+}
+record(dfanout, "$(PREFIX):BPresWidthRb2") {
+    field(DOL, "$(PREFIX):BPresWidthSet")
+    field(OMSL, "closed_loop")
+    field(SELM, "Mask")
+    field(SELL, "$(PREFIX):MaskStat")
+    field(OUTC, "$(EVRLLRFCM1)2:BPresWidthSet PP")
+    field(OUTD, "$(EVRLLRFCM2)2:BPresWidthSet PP")
+    field(OUTE, "$(EVRLLRFCM3)2:BPresWidthSet PP")
+    field(OUTF, "$(EVRLLRFCM4)2:BPresWidthSet PP")
+}
+#Main RF Gate
+record(dfanout, "$(PREFIX):RFGateWidthRb") {
+    field(DOL, "$(PREFIX):RFGateWidthSet")
+    field(OMSL, "closed_loop")
+    field(SELM, "Mask")
+    field(SELL, "$(PREFIX):MaskStat")
+    field(OUTB, "$(EVRLLRF):RFGateWidthSet PP")
+    field(OUTC, "$(EVRLLRFCM1)1:RFGateWidthSet PP")
+    field(OUTD, "$(EVRLLRFCM2)1:RFGateWidthSet PP")
+    field(OUTE, "$(EVRLLRFCM3)1:RFGateWidthSet PP")
+    field(OUTF, "$(EVRLLRFCM4)1:RFGateWidthSet PP")
+    field(OUTG, "INJ-TIM:TIM-EVR-1:DlyGen4-Width-SP PP")
+}
+record(dfanout, "$(PREFIX):RFGateWidthRb2") {
+    field(DOL, "$(PREFIX):RFGateWidthSet")
+    field(OMSL, "closed_loop")
+    field(SELM, "Mask")
+    field(SELL, "$(PREFIX):MaskStat")
+    field(OUTC, "$(EVRLLRFCM1)2:RFGateWidthSet PP")
+    field(OUTD, "$(EVRLLRFCM2)2:RFGateWidthSet PP")
+    field(OUTE, "$(EVRLLRFCM3)2:RFGateWidthSet PP")
+    field(OUTF, "$(EVRLLRFCM4)2:RFGateWidthSet PP")
+}
+
+#Main RF Gate
+record(dfanout, "$(PREFIX):ChopperWidthRb") {
+    field(DOL, "$(PREFIX):ChopperWidthSet")
+    field(OUTA, "$(EVRSBCT):ChopperWidthSet PP")
+    field(OUTB, "$(EVRINJ):ChopperWidthSet PP")
+    field(OMSL, "closed_loop")
+
+}
+
+####Rules for Beam Presence width
+
+record(calcout, "$(PREFIX):RuleBPresWidthCalc") {
+    field(DESC, "description")
+    field(CALC, "(MIN(A+E,B+F)-MAX(A,B,C))")
+    field(INPA, "$(PREFIX):RFGateDelayRb CPP")
+    field(INPB, "$(PREFIX):ChopperDelayRb CPP")
+    field(INPC, "$(PREFIX):BPresDelayRb CPP")
+    field(INPD, "$(PREFIX):MagPulDelayRb CPP")
+    field(INPE, "$(PREFIX):RFGateWidthSet CPP")
+    field(INPF, "$(PREFIX):ChopperWidthSet CPP")
+    field(INPG, "$(PREFIX):MagPulWidthSet CPP")
+    field(OUT ,"$(PREFIX):BPresWidthSet PP")
+}
+
+#Can disable rules for manual settings
+record(dfanout, "$(PREFIX):RuleDisaCmd") {
+    field(OUTA, "$(PREFIX):RuleBPresDelayCalc.DISA PP")
+    field(OUTB, "$(PREFIX):RuleBPresWidthCalc.DISA PP")
+
+}
+######
+
+
+
+##### Enable sequence #####
+
+
+record(bo, "$(PREFIX):EnaSeqCmd") {
+    field(OUT, "$(PREFIX):EnaSeqSeq PP")
+    field(FLNK, "$(PREFIX):dfanoutWidthSet PP")
+}
+
+record(seq, "$(PREFIX):EnaSeqSeq") {
+    field(DLY1, "0")
+    field(DOL1, "1")
+    field(LNK1, "$(EVMMASTER):SoftSeq0-Commit-Cmd")
+    field(DLY2, "1")
+    field(DOL2, "$(PREFIX):EnaSeqCmd")
+    field(LNK2, "$(PREFIX):EnaSeqDfan PP")
+}
+
+record(dfanout, "$(PREFIX):EnaSeqDfan") {
+    field(OUTA, "$(EVMMASTER):SoftSeq0-Enable-Cmd PP")
+##    field(OUTB, "$(EVMMASTER):TrigEvt0-TrigSrc-Sel PP")
+}
+
+record(fanout, "$(PREFIX):dfanoutWidthSet") {
+    field(LNK1, "$(PREFIX):BPresWidthRb PP")
+    field(LNK2, "$(PREFIX):RFGateWidthRb PP")
+    field(LNK3, "$(PREFIX):ChopperWidthRb PP")
+}
+
+##### Disable sequence #####
+record(bo, "$(PREFIX):DisaSeqCmd") {
+    field(OUT, "$(PREFIX):DisaSeqDfan PP")
+}
+
+record(dfanout, "$(PREFIX):DisaSeqDfan") {
+    field(OUTA, "$(EVMMASTER):SoftSeq0-Disable-Cmd PP")
+    field(OUTB, "$(PREFIX):DisaSeqCalc PP")
+}
+
+record(calcout, "$(PREFIX):DisaSeqCalc") {
+    field(CALC, "A=1?0:1")
+    field(INPA, "$(PREFIX):DisaSeqCmd")
+##    field(OUT,  "$(EVMMASTER):TrigEvt0-TrigSrc-Sel PP")
+}
+
+
+record(calcout, "$(PREFIX):RunSeqCalc") {
+        field(CALC, "1")
+        field(INPA, "$(EVMMASTER):SoftSeq0-NumOfStarts-I CPP")
+        field(OUT , "$(PREFIX):RunSeqStat PP")
+}
+##Blink when sequence activated
+record(bo, "$(PREFIX):RunSeqStat") {
+    field(HIGH, "0.2")
+    field(VAL, "0")
+}
+
+
+######### Enable RF Conditioning EVMs ##############
+
+record(mbboDirect, "$(PREFIX):MaskByte") {
+}
+
+record(calc, "$(PREFIX):MaskStat") {
+    field(CALC, "~A")
+    field(INPA, "$(PREFIX):MaskByte CPP")
+}
+
+record(bo, "$(PREFIX):RFCondEnaMBTCmd") {
+        field(ZNAM, "")
+        field(ONAM, "Cond")
+        field(OUT, "$(PREFIX):MaskByte.B1 PP")
+}
+
+######## Separation of conditioning and pilot beam mode
+#### Set Trigger source to the correct Univ output when we switch in conditioning Mode
+ record(calcout, "$(PREFIX):CalcRFGATE") {
+     field(DESC, "description")
+     field(CALC, "A=1?1:12")
+     field(INPA, "$(PREFIX):RFCondEnaMBTCmd CP")
+     field(OUT, "$(EVMMBT):TrigEvt0-TrigSrc-Sel PPP")
+ }
+
+#### Set Trigger source to the correct Univ output when we switch in conditioning Mode
+ record(calcout, "$(PREFIX):CalcBPRES") {
+     field(DESC, "description")
+     field(CALC, "A=1?1:13")
+     field(INPA, "$(PREFIX):RFCondEnaMBTCmd CP")
+     field(OUT, "$(EVMMBT):TrigEvt1-TrigSrc-Sel PP")
+ }
+
+#### Set Trigger source to the correct Univ output when we switch in conditioning Mode
+ record(calcout, "$(PREFIX):CalcTUB") {
+     field(DESC, "description")
+     field(CALC, "A=1?1:14")
+     field(INPA, "$(PREFIX):RFCondEnaMBTCmd CP")
+     field(OUT, "$(EVMMBT):TrigEvt2-TrigSrc-Sel PP")
+ }
+
+
+
+##### Doesn't wend shutbeam if we are in RF Cond mode
+####Leo working without that don't deploy it for now
+# record(calcout, "$(PREFIX):CalcShutBeam") {
+#     field(DESC, "description")
+#     field(CALC, "A=1?0:2")
+#     field(INPA, "$(PREFIX):RFCondEnaMBTCmd CP")
+#     field(OUT, "$(PREFIX):ShutBeamOffSetdfanout PP")
+# }
+#record(dfanout, "$(PREFIX):ShutBeamOffSetdfanout") {
+#    field(OUTA, "SL-MBT-RFQ:TIM-EVR-1:In0-Trig-Back-Sel PP")
+#    field(OUTB, "SL-MBT-RFQ:TIM-EVR-1:In1-Trig-Back-Sel PP")
+#    field(OUTC, "SL-MBT-RFQ:TIM-EVR-1:UnivIn0-Trig-Back-Sel PP")
+#    field(OUTD, "SL-MBT-RFQ:TIM-EVR-1:UnivIn1-Trig-Back-Sel PP")
+#}
+
+
+
+######## Separation of conditioning and pilot beam mode (NOT DONE have to be done for SCL COMMISSIONING)
+#####################MAYBE WE WILL FACTORISE WE PREVIOUS CODE ###################
+record(dfanout, "$(PREFIX):RFCondEnaCM1Cmd") {
+    field(OUTA, "$(EVMCM1):TrigEvt0-TrigSrc-Sel PP")
+    field(OUTB, "$(EVMCM1):TrigEvt1-TrigSrc-Sel PP")
+    field(OUTC, "$(EVMCM1):TrigEvt2-TrigSrc-Sel PP")
+    field(OUTD, "$(PREFIX):MaskByte.B2 PP")
+}
+
+record(dfanout, "$(PREFIX):RFCondEnaCM2Cmd") {
+    field(OUTA, "$(EVMCM2):TrigEvt0-TrigSrc-Sel PP")
+    field(OUTB, "$(EVMCM2):TrigEvt1-TrigSrc-Sel PP")
+    field(OUTC, "$(EVMCM2):TrigEvt2-TrigSrc-Sel PP")
+    field(OUTD, "$(PREFIX):MaskByte.B3 PP")
+}
+
+record(dfanout, "$(PREFIX):RFCondEnaCM3Cmd") {
+    field(OUTA, "$(EVMCM3):TrigEvt0-TrigSrc-Sel PP")
+    field(OUTB, "$(EVMCM3):TrigEvt1-TrigSrc-Sel PP")
+    field(OUTC, "$(EVMCM3):TrigEvt2-TrigSrc-Sel PP")
+    field(OUTD, "$(PREFIX):MaskByte.B4 PP")
+}
+
+record(dfanout, "$(PREFIX):RFCondEnaCM4Cmd") {
+    field(OUTA, "$(EVMCM4):TrigEvt0-TrigSrc-Sel PP")
+    field(OUTB, "$(EVMCM4):TrigEvt1-TrigSrc-Sel PP")
+    field(OUTC, "$(EVMCM4):TrigEvt2-TrigSrc-Sel PP")
+    field(OUTD, "$(PREFIX):MaskByte.B5 PP")
+}
+
+####################################
+####################################
+
+
+##OBSOLETE ?
+ record(stringin, "MBT-RBN:TMG-EVR-01:Time-I") {
+     field(TSEL,"INJ-TIM:TIM-EVR-1:Time-I.TIME")
+     field(INP,  "INJ-TIM:TIM-EVR-1:Time-I CPP")
+ }
+
+###############################
+###########MAGNETRON###########
+###############################
+#Manual Magnetron shouldn't be used in production ?
+ record(bo, "$(EVRINJ):MagModeCmd") {
+     field(DESC, "description")
+     field(ZNAM, "Low")
+     field(ONAM, "High")
+     field(OUT, "$(EVRINJ):MagModeStat PP")
+ }
+ 
+ #Manual Magnetron shouldn't be used in production ?
+ record(bo, "$(EVRINJ):MagModeStat") {
+ }
+
+
+ record(calcout, "$(EVRINJ):MagCalc") {
+     field(DESC, "description")
+     field(CALC, "A=1?18:19")
+     field(INPA, "$(EVRINJ):MagModeCmd CPP")
+     field(OUT,  "$(EVMMASTER):SoftEvt-EvtCode-SP PP")
+ }
+
+####### Reset magnetron automatically ###########
+record(calcout, "$(PREFIX):ResetMagCmd") {
+    field(CALC, "B=1?1:0")
+    field(INPA, "SL-MPS-BDM:TIM-EVR-1:EvtCCnt-I CP")
+    field(INPB, "INJ-EIS:ITK-BS-02:InStatR CP")
+    field(OUT,  "$(PREFIX):AckResetMag PP")
+}
+#Seq to acquire. We try 2 reset with different time pushing the button
+record(seq, "$(PREFIX):AckResetMag") {
+    field(DLY1, "0.5")
+    field(DOL1, "1")
+    field(LNK1, "INJ-EIS:RF-MAGN-1:SetupCmd.B7 PP")
+    field(DLY2, "1")
+    field(DOL2, "0")
+    field(LNK2, "INJ-EIS:RF-MAGN-1:SetupCmd.B7 PP")
+    field(DLY3, "1.5")
+    field(DOL3, "1")
+    field(LNK3, "INJ-EIS:RF-MAGN-1:SetupCmd.B7 PP")
+    field(DLY4, "3")
+    field(DOL4, "0")
+    field(LNK4, "INJ-EIS:RF-MAGN-1:SetupCmd.B7 PP")
+}
+
+
+############ FSU LED ###############
+record(calcout, "$(PREFIX):FSUFall") {
+    field(CALC, "0")
+    field(INPA, "INJ-TIM:TIM-EVR-1:EvtCCnt-I CP")
+    field(OUT,  "INJ-TIM:TIM-EVR-1:MagModeStat PP")
+}
+
+record(calcout, "$(PREFIX):FSURise") {
+    field(CALC, "1")
+    field(INPA, "SL-MPS-BDM:TIM-EVR-1:EvtGCnt-I CP")
+    field(OUT,  "INJ-TIM:TIM-EVR-1:MagModeStat PP")
+}
+###################################
+
+###############################
+###############################
+
+###############################
+############ EVMs ##############
+###############################
+
+#Refresh source
+record(seq, "$(PREFIX):RefreshFreqCmd") {
+    field(DESC, "description")
+
+    field(DLY1, "0")
+    field(DO1,  "0")
+    field(LNK1, "$(EVMMASTER):EvtClk-Source-Sel")
+
+    field(DLY2, "1")
+    field(DO2, "1")
+    field(LNK2, "$(EVMMASTER):EvtClk-Source-Sel")
+}
+
+
+
+############## Acq ShutBeam #################
+#We acknowledge the timing when the PLC goes to StartBeam
+
+record(calcout, "$(PREFIX):AcqShutBeamAuto") {
+    field(CALC, "A=1?1:0")
+    field(INPA, "SL-MPS-BDM:MPS-EVR-01:StartBeamCmdR CP")
+    field(OUT,  "$(PREFIX):AcqShutBeamCmd PP")
+}
+
+record(bo, "$(PREFIX):AcqShutBeamCmd") {
+    field(HIGH, "0.5")
+}
+
+record(calcout, "$(PREFIX):AcqShutBeamReverse") {
+    field(DESC, "description")
+    field(CALC, "A=1?0:1")
+    field(INPA, "$(PREFIX):AcqShutBeamCmd CP")
+    field(OUT, "$(EVMMASTER)U:DlyGen3-Ena-Sel PP")
+}
+
+record(dfanout, "$(PREFIX):dfanoutFreqSet") {
+    field(EGU, "Hz")
+    field(PREC, "2")
+    field(VAL, "1")
+    field(PINI, "YES")
+    field(OUTA, "SL-TMG-TIM:TIM-EVM-1:Mxc0-Frequency-SP PP")
+    field(OUTB, "SL-TMG-TIM:TIM-EVM-1:Mxc1-Frequency-SP PP")
+}
+
+
+###############################
+###############################
+
+ record(dfanout, "$(PREFIX):dfanoutEnd") {
+     field(DESC, "description")
+     field(OUTA, "$(PREFIX):Chopper-End PP")
+     field(OUTB, "$(PREFIX):BPres-End PP")
+     field(OUTC, "$(PREFIX):RFGate-End PP")
+ }
+
+record(aSub, "$(PREFIX):SeqDelayASub") {
+    field(DESC, "description")
+    field(SNAM, "seqDelay")
+    field(OUTA, "$(PREFIX):ChopperDelayRb PP")
+    field(FTVA,  "DOUBLE")
+    field(NOVA,  "1")
+    field(OUTB, "$(PREFIX):RFGateDelayRb PP")
+    field(FTVB,  "DOUBLE")
+    field(NOVB,  "1")
+    field(OUTC, "$(PREFIX):BPresDelayRb PP")
+    field(FTVC,  "DOUBLE")
+    field(NOVC,  "1")
+    field(OUTD, "$(PREFIX):MagPulDelayRb PP")
+    field(FTVD,  "DOUBLE")
+    field(NOVD,  "1")
+
+    field(INPA, "$(EVMMASTER):SoftSeq0-Timestamp-SP CP")
+    field(FTA, "DOUBLE")
+    field(NOA, "4")
+    field(NEA, "4")
+    field(INPB, "$(EVMMASTER):SoftSeq0-EvtCode-SP CP")
+    field(FTB, "SHORT")
+    field(NOB, "4")
+    field(NEB, "4")
+}
+
+record(ai, "$(PREFIX):MagPulDelayRb") {
+}
+
+record(ai, "$(PREFIX):ChopperDelayRb") {
+}
+
+record(ai, "$(PREFIX):RFGateDelayRb") {
+}
+
+record(calcout, "$(PREFIX):RFGateDelayCalc") {
+    field(DESC, "description")
+    field(CALC, "B=0?A:0")
+    field(INPA, "$(PREFIX):RFGateDelayRb CP")
+    field(INPB, "$(PREFIX):RFCondEnaMBTCmd CP")
+    field(OUT,  "$(PREFIX):RFGateDelayDfanout PP")
+}
+record(dfanout, "$(PREFIX):RFGateDelayDfanout") {
+    field(OUTA, "SL-MBT-RFQ:TIM-EVR-1:RFGate-Delay CA PP")
+}
+
+record(ai, "$(PREFIX):BPresDelayRb") {
+}
+
+record(calcout, "$(PREFIX):BPresDelayCalc") {
+    field(DESC, "description")
+    field(CALC, "B=0?A:0")
+    field(INPA, "$(PREFIX):BPresDelayRb CP")
+    field(INPB, "$(PREFIX):RFCondEnaMBTCmd CP")
+    field(OUT,  "$(PREFIX):BPresDelayDfanout PP")
+}
+record(dfanout, "$(PREFIX):BPresDelayDfanout") {
+    field(OUTA, "SL-MBT-RFQ:TIM-EVR-1:BPres-Delay CA PP")
+}
+
+###############################
+###############################
+
+##### interlock soft #####
+
+record(mbbi, "$(PREFIX):BeamDestStat") {
+    field(ZRST, "NOTHING")         field(ZRVL, "0")
+    field(ONST, "EIS.BB")          field(ONVL, "1")
+    field(TWST, "LBT.FC")          field(TWVL, "2")
+    field(THST, "LBT.BB")          field(THVL, "3")
+    field(FRST, "MBT.DB1")         field(FRVL, "4")
+    field(FVST, "MBT.DB1.FFC")     field(FVVL, "5")
+    field(SXST, "MBT.DB2")         field(SXVL, "6")
+    field(SVST, "WS1.BB")          field(SVVL, "7")
+    field(EIST, "WS2.BB")          field(EIVL, "8")
+    field(NIST, "WS3.BB")          field(NIVL, "9")
+    field(TEST, "WS4.BB")          field(TEVL, "10")
+    field(ELST, "BL0")             field(ELVL, "11")
+}
+
+
+record(bi, "$(PREFIX):SoftItkStat") {
+    field(VAL,  "0")
+    field(ZNAM, "OK")    field(ZSV, "NO_ALARM")
+    field(ONAM, "Failure")     field(OSV, "MAJOR")
+}
+
+record(aSub, "$(PREFIX):BeamDestAsub") {
+    field(SNAM, "beam_dest_set")
+    
+    field(INPA, "$(EVRINJ):LinkStat CP")
+    field(FTA,  "SHORT")
+    field(NOA,  "1")
+    field(INPB, "$(EVRLLRF):LinkStat CP")
+    field(FTB,  "SHORT")
+    field(NOB,  "1")
+    field(INPC, "$(EVRBPM):LinkStat CP")
+    field(FTC,  "SHORT")
+    field(NOC,  "1")
+    field(INPD, "$(EVRSBCT):LinkStat CP")
+    field(FTD,  "SHORT")
+    field(NOD,  "1")
+    field(INPE, "$(EVRBDM):LinkStat CP")
+    field(FTE,  "SHORT")
+    field(NOE,  "1")
+
+    field(OUTA, "$(PREFIX):BeamDestStat PP")
+    field(FTVA, "SHORT")
+    field(NOVA, "1")
+}
