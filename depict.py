@@ -14,15 +14,25 @@ class PV:
         self.description = description
         self.unit = unit
 
-    def print(self,egu):
-        logging.info("Find the following PV: " + self.name + ";" + self.type +
-                    ";" + self.description)
-        csv_line=self.name + ";" + self.type + ";" + self.description
-        if egu is True:
+    def print(self,egu,format):
+        if (format=="csv"):
             logging.info("Find the following PV: " + self.name + ";" + self.type +
-                        ";" + self.unit + ";" + self.description)
-            csv_line=self.name + ";" + self.type + ";" + self.unit + ";" + self.description
-        return csv_line
+                        ";" + self.description)
+            csv_line=self.name + ";" + self.type + ";" + self.description
+            if egu is True:
+                logging.info("Find the following PV: " + self.name + ";" + self.type +
+                            ";" + self.unit + ";" + self.description)
+                csv_line=self.name + ";" + self.type + ";" + self.unit + ";" + self.description
+            return csv_line
+        elif (format=="md"):
+            logging.info("Find the following PV: " + self.name + ";" + self.type +
+                        ";" + self.description)
+            csv_line="| "+self.name + " | " + self.type + " | " + self.description+ " |"
+            if egu is True:
+                logging.info("Find the following PV: " + self.name + ";" + self.type +
+                            ";" + self.unit + ";" + self.description)
+                csv_line="| "+self.name + " | " + self.type + " | " + self.unit + " | " + self.description+" | "
+            return csv_line
 
 
 parser = argparse.ArgumentParser(prog='Depict',
@@ -37,6 +47,11 @@ parser.add_argument("-v",
                     choices=[0, 1, 2, 3, 4, 5],
                     help="decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info), 1 (Debug)")
 parser.add_argument("-egu", action="store_true", help="include engineering unit of the record")
+parser.add_argument("-f",
+                    "--format",
+                    choices=["csv","md"],
+                    default="csv",
+                    help="Output format. csv or md")
 
 args = parser.parse_args()
 arg_input = args.inputFile
@@ -56,6 +71,15 @@ try:
     my_file = open(arg_input)
     open(arg_output, "w").close()
     output_file = open(arg_output, "a")
+    if args.format=="md":
+       logging.info("md format")
+       if args.egu:            
+            outputStr ="| Name  | Type| Unit | Description |\n| :--------------- |:---------------:|-----:| -----:|\n"
+       else:               
+            outputStr ="| Name  | Type|  Description |\n :--------------- |:---------------:| -----:|\n"
+        
+       output_file.write(outputStr)
+
     for line in my_file:
         #Description
         m = re.search(r"#+(?P<desc>.*)", line)
@@ -82,15 +106,18 @@ try:
                     if m is not None:
                         logging.debug(line + " is an engineering unit")
                         unit = m.group('unit')
-                #Blank line for end of the record
-                m = re.search(r"^(\s)*$", line)
+
+               
+                # } for end of the record
+                m = re.search(r"^(})*$", line)
                 if m is not None and isRecord is True:
                     pv = PV(name, type, unit, description)
-                    outputStr = pv.print(args.egu) + "\n"
+                    outputStr = pv.print(args.egu,args.format) + "\n"
                     output_file.write(outputStr)
                     isRecord = False
                     isComment = False
                     description = ""
+                    unit= ""
 
 except IOError:
     my_file.close()
