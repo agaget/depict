@@ -2,7 +2,7 @@
 record(ao, "$(PREFIX):myName") {
         field(SIZV,"1024")
         field(LEN,"1024")
-        field(   EGU ,"mV")
+        field(EGU ,"mV")
 }
 
 #Description of my 2nd record
