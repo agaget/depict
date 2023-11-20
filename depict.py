@@ -1,3 +1,5 @@
+#! /usr/bin/env python
+
 import re
 import sys
 import logging
@@ -6,15 +8,21 @@ import argparse
 
 class PV:
 
-    def __init__(self, name, type, description=""):
+    def __init__(self, name, type, unit="", description=""):
         self.name = name
         self.type = type
         self.description = description
+        self.unit = unit
 
-    def print(self):
+    def print(self,egu):
         logging.info("Find the following PV: " + self.name + ";" + self.type +
-                     ";" + self.description)
-        return self.name + ";" + self.type + ";" + self.description
+                    ";" + self.description)
+        csv_line=self.name + ";" + self.type + ";" + self.description
+        if egu is True:
+            logging.info("Find the following PV: " + self.name + ";" + self.type +
+                        ";" + self.unit + ";" + self.description)
+            csv_line=self.name + ";" + self.type + ";" + self.unit + ";" + self.description
+        return csv_line
 
 
 parser = argparse.ArgumentParser(prog='Depict',
@@ -28,6 +36,7 @@ parser.add_argument("-v",
                     type=int,
                     choices=[0, 1, 2, 3, 4, 5],
                     help="decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info), 1 (Debug)")
+parser.add_argument("-egu", action="store_true", help="include engineering unit of the record")
 
 args = parser.parse_args()
 arg_input = args.inputFile
@@ -39,7 +48,9 @@ else:
 
 logging.basicConfig(level=arg_debug)
 isComment = False
+isRecord = False
 commentMatch = "#.*"
+unit = ""
 description = ""
 try:
     my_file = open(arg_input)
@@ -59,12 +70,27 @@ try:
                 line)
             if m is not None:
                 logging.debug(line + " is a record.")
-                pv = PV(m.group('name'), m.group('type'), description)
-                outputStr = pv.print() + "\n"
-                output_file.write(outputStr)
-
-            isComment = False
-            description = ""
+                name = m.group('name')
+                type = m.group('type')
+                isRecord = True
+            else:
+                #Engineering unit
+                if (args.egu is True) :
+                    m = re.search(
+                        r"(\s)*field(\s)*\((\s)*EGU(\s)*,(\s)*\"*(?P<unit>[a-zA-Z0-9/.]+)\"*",
+                        line)
+                    if m is not None:
+                        logging.debug(line + " is an engineering unit")
+                        unit = m.group('unit')
+                #Blank line for end of the record
+                m = re.search(r"^(\s)*$", line)
+                if m is not None and isRecord is True:
+                    pv = PV(name, type, unit, description)
+                    outputStr = pv.print(args.egu) + "\n"
+                    output_file.write(outputStr)
+                    isRecord = False
+                    isComment = False
+                    description = ""
 
 except IOError:
     my_file.close()
