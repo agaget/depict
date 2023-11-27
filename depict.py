@@ -1,39 +1,17 @@
-#! /usr/bin/env python
-
-import re
-import sys
-import logging
+from tree_sitter import Language, Parser
+from PV import PV,builtPVsFromNode
 import argparse
+import logging
 
 
-class PV:
+Language.build_library(
+    # Store the library in the `build` directory
+    "build/my-languages.so",
+    # Include one or more languages
+    ["tree-sitter-epics/epics-db"]
+)
 
-    def __init__(self, name, type, unit="", description=""):
-        self.name = name
-        self.type = type
-        self.description = description
-        self.unit = unit
-
-    def print(self,egu,format):
-        if (format=="csv"):
-            logging.info("Find the following PV: " + self.name + ";" + self.type +
-                        ";" + self.description)
-            csv_line=self.name + ";" + self.type + ";" + self.description
-            if egu is True:
-                logging.info("Find the following PV: " + self.name + ";" + self.type +
-                            ";" + self.unit + ";" + self.description)
-                csv_line=self.name + ";" + self.type + ";" + self.unit + ";" + self.description
-            return csv_line
-        elif (format=="md"):
-            logging.info("Find the following PV: " + self.name + ";" + self.type +
-                        ";" + self.description)
-            csv_line="| "+self.name + " | " + self.type + " | " + self.description+ " |"
-            if egu is True:
-                logging.info("Find the following PV: " + self.name + ";" + self.type +
-                            ";" + self.unit + ";" + self.description)
-                csv_line="| "+self.name + " | " + self.type + " | " + self.unit + " | " + self.description+" | "
-            return csv_line
-
+DB_LANGUAGE = Language("build/my-languages.so", "epics_db")
 
 parser = argparse.ArgumentParser(prog='Depict',
                                  description='Document EPICs daTabase')
@@ -56,17 +34,25 @@ parser.add_argument("-f",
 args = parser.parse_args()
 arg_input = args.inputFile
 arg_output = args.outputFile
+
+
 if (args.verbosity == None):
     arg_debug = logging.WARNING
 else:
     arg_debug = args.verbosity * 10
 
 logging.basicConfig(level=arg_debug)
-isComment = False
-isRecord = False
-commentMatch = "#.*"
-unit = ""
-description = ""
+
+parserTree = Parser()
+parserTree.set_language(DB_LANGUAGE)
+
+with open(args.inputFile, 'r') as file:
+    # Lire tout le contenu en une seule chaîne
+    code = file.read()
+
+tree = parserTree.parse(bytes(code, 'utf-8'))
+root_node = tree.root_node
+pv_list=builtPVsFromNode(root_node)
 try:
     my_file = open(arg_input)
     open(arg_output, "w").close()
@@ -80,44 +66,12 @@ try:
         
        output_file.write(outputStr)
 
-    for line in my_file:
-        #Description
-        m = re.search(r"#+(?P<desc>.*)", line)
-        if m is not None:
-            logging.debug(line + " is a comment!")
-            description = m.group('desc')
-            isComment = True
-        else:
-            #Record
-            m = re.search(
-                r"record(\s)*\((\s)*(?P<type>[a-zA-Z]+)(\s)*,(\s)*\"(?P<name>[a-zA-Z0-9(){}$_:-]+)\"",
-                line)
-            if m is not None:
-                logging.debug(line + " is a record.")
-                name = m.group('name')
-                type = m.group('type')
-                isRecord = True
-            else:
-                #Engineering unit
-                if (args.egu is True) :
-                    m = re.search(
-                        r"(\s)*field(\s)*\((\s)*EGU(\s)*,(\s)*\"*(?P<unit>[a-zA-Z0-9/.]+)\"*",
-                        line)
-                    if m is not None:
-                        logging.debug(line + " is an engineering unit")
-                        unit = m.group('unit')
 
-               
-                # } for end of the record
-                m = re.search(r"^(})*$", line)
-                if m is not None and isRecord is True:
-                    pv = PV(name, type, unit, description)
-                    outputStr = pv.print(args.egu,args.format) + "\n"
-                    output_file.write(outputStr)
-                    isRecord = False
-                    isComment = False
-                    description = ""
-                    unit= ""
+    # Utiliser les objets PV comme nécessaire
+    for pv_obj in pv_list:
+        outputStr = pv_obj.printInfo(args.egu,args.format) + "\n"
+        logging.info(outputStr)
+        output_file.write(outputStr)                    
 
 except IOError:
     my_file.close()
