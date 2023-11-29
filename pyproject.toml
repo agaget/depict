@@ -13,3 +13,12 @@ tree-sitter = "^0.20.4"
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+select = ["ALL"]
+ignore = [
+  # one-blank-line-before-class
+  "D203",
+  # multi-line-summary-second-line
+  "D213",
+]

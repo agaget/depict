@@ -1,114 +1,140 @@
+"""Functions and classes for parsing from template/db files using tree-sitter-epics.
+
+This module provides:
+- PVParserError: exception raised by PVParser class.
+- PV : python class to get PV information in a python object.
+- PVParser : Python class to use easily py-tree-sitter en tree-sitter-epics
+"""
 import logging
+
 import tree_sitter
 
 
 class PVParserError(Exception):
-    pass
+    """PVParser class exception.
+
+    Raised by PV Parser class
+    """
+
+    def __init__(self: "PVParserError", message: "str") -> None:
+        """test."""
+        super().__init__(message)
 
 
 class PV:
-    def __init__(self, record_type, record_name, fields, description):
+    """to represent a PV in python object."""
+
+    def __init__(
+        self: "PV",
+        record_type: "str",
+        record_name: "str",
+        fields: "tuple",
+        description: "str",
+    ) -> None:
+        """Initialize a city with a name and population."""
         self.record_type = record_type
         self.record_name = record_name
         self.fields = fields
         self.description = description.replace("#", "")
 
-        logging.debug("PV : " + record_name + " (" + record_type + ")")
-        logging.debug("Description : " + description)
-        hasUnit = False
+        logging.debug("PV : %s (%s)", record_name, record_type)
+        logging.debug("Description : %s", description)
+        has_unit = False
         for name, value in fields:
-            logging.debug("Field : " + name + " = " + value)
+            logging.debug("Field : %s = %s", name, value)
             if name == "EGU":
                 self.unit = value
-                hasUnit = True
-        if not hasUnit:
+                has_unit = True
+        if not has_unit:
             self.unit = ""
 
-    # Print the PVs and its fields
-    def print(self):
+    def print_to_text(self: "PV") -> str:
+        """Print the PVs and its fields."""
         output = "PV : " + self.record_name + " (" + self.record_type + ")\n"
         output += "Description : " + self.description + "\n"
         for name, value in self.fields:
             output += "Field : " + name + " = " + value + "\n"
         return output
 
-    # Print and the selected fields, in the format defined in argument
-    def printInfo(self, fields, format):
-        if format == "csv":
+    def print_in_format(self: "PV", fields: "tuple", format_output: "str") -> None:
+        """Print and the selected fields, in the format defined in argument."""
+        if format_output == "csv":
             separator = ";"
-        elif format == "md":
+        elif format_output == "md":
             separator = "|"
 
-        outputField = ""
+        output_field = ""
         for field in fields:
-            for pvField,value in self.fields:
-                if (field==pvField):
-                    outputField += value.replace('\"','') 
-            outputField+= separator
-            
+            for pv_field, value in self.fields:
+                if field == pv_field:
+                    output_field += value.replace('"', "")
+            output_field += separator
+
         output = (
-            self.record_name.replace('\"','') 
+            separator
+            + self.record_name.replace('"', "")
             + separator
             + self.record_type
             + separator
-            + outputField
+            + output_field
             + self.description
             + separator
         )
-        logging.info("Print the following PV: " + output)
+        logging.info("Print the following PV: %s", output)
         return output
 
 
 class PVParser:
-    def __init__(self):
-        ###Py Tree sitter configuration
+    """To handle tree-sitter parsing."""
+
+    def __init__(self: "PVParser") -> None:
+        """Py Tree sitter configuration."""
         tree_sitter.Language.build_library(
             # Store the library in the `build` directory
             "build/my-languages.so",
             # Include one or more languages
             ["tree-sitter-epics/epics-db"],
         )
-        DB_LANGUAGE = tree_sitter.Language("build/my-languages.so", "epics_db")
+        db_language = tree_sitter.Language("build/my-languages.so", "epics_db")
 
-        parserTree = tree_sitter.Parser()
-        parserTree.set_language(DB_LANGUAGE)
-        self.parserTree = parserTree
+        parser_tree = tree_sitter.Parser()
+        parser_tree.set_language(db_language)
+        self.parserTree = parser_tree
         self.tree = None
         self.root_node = None
 
-    def parse(self, text):
+    def parse(self: "PVParser", text: "str") -> None:
+        """Parse the text in argument to build the tree of the object."""
         self.tree = self.parserTree.parse(bytes(text, "utf-8"))
 
-    # From a tree-sitter node built a list of object PV class
-    def builtPVsFromNode(self):
+    def build_pvs_list(self: "PVParser") -> list:  # noqa: C901, PLR0912
+        """From a tree-sitter node built a list of object PV class."""
         logging.info("Building PVs from node")
         if self.tree is None:
-            raise PVParserError(
+            message = (
                 "Parser tree is empty. You need to parse a text before building PVs."
             )
+            raise PVParserError(message)
         root_node = self.tree.root_node
         if root_node.has_error:
-            raise PVParserError(
-                "Syntax analysing incorrect, check syntax or if it is real EPICS databases."
-            )
-        else:
-            logging.info("Syntax analysing correct")
+            message = "Syntax error: check syntax or if it is real EPICS databases."
+            raise PVParserError(message)
+
+        logging.info("Syntax analysing correct")
         pv_list = []
-        lastComment = ""
+        last_comment = ""
         for child in root_node.children:
             if child.type == "comment":
-                lastComment += child.text.decode("utf-8")
+                last_comment += child.text.decode("utf-8")
             elif child.type == "record_instance":
-                record_type_node = None
-                record_name_node = None
                 fields = []
-                comment = lastComment
-                lastComment = ""
+                comment = last_comment
+                last_comment = ""
                 for record_child in child.children:
                     if record_child.type == "record_type":
-                        record_type_node = record_child
+                        record_type = record_child.text.decode("utf-8")
                     elif record_child.type == "record_name":
-                        record_name_node = record_child
+                        record_name = record_child.text.decode("utf-8")
                     elif record_child.type == "field":
                         field_name = ""
                         field_value = ""
@@ -118,12 +144,9 @@ class PVParser:
                             if field_child.type == "string":
                                 field_value = field_child.text.decode("utf-8")
                         fields.append((field_name, field_value))
-                if record_type_node and record_name_node:
-                    record_type = record_type_node.text.decode("utf-8")
-                    record_name = record_name_node.text.decode("utf-8")
-                    pv_obj = PV(record_type, record_name, fields, comment)
-                    pv_list.append(pv_obj)
+                pv_obj = PV(record_type, record_name, fields, comment)
+                pv_list.append(pv_obj)
         logging.debug("List of PVs found ")
         for pv in pv_list:
-            logging.debug(pv.print())
+            logging.debug(pv.print_to_text())
         return pv_list
