@@ -1,4 +1,10 @@
 import logging
+import tree_sitter
+
+
+class PVParserError(Exception):
+    pass
+
 
 class PV:
     def __init__(self, record_type, record_name, fields, description):
@@ -49,48 +55,71 @@ class PV:
         return output
 
 
-# From a tree-sitter node built a list of object PV class
-def builtPVsFromNode(root_node):
-    logging.info("Building PVs from node")
+class PVParser:
+    def __init__(self):
+        ###Py Tree sitter configuration
+        tree_sitter.Language.build_library(
+            # Store the library in the `build` directory
+            "build/my-languages.so",
+            # Include one or more languages
+            ["tree-sitter-epics/epics-db"],
+        )
+        DB_LANGUAGE = tree_sitter.Language("build/my-languages.so", "epics_db")
 
-    pv_list = []
-    lastComment = ""
-    for child in root_node.children:
-        if child.type == "comment":
-            lastComment += child.text.decode("utf-8")
+        parserTree = tree_sitter.Parser()
+        parserTree.set_language(DB_LANGUAGE)
+        self.parserTree = parserTree
+        self.tree = None
+        self.root_node = None
 
-        elif child.type == "record_instance":
-            record_type_node = None
-            record_name_node = None
-            fields = []
-            comment = lastComment
-            lastComment = ""
+    def parse(self, text):
+        self.tree = self.parserTree.parse(bytes(text, "utf-8"))
 
-            for record_child in child.children:
-                if record_child.type == "record_type":
-                    record_type_node = record_child
-                elif record_child.type == "record_name":
-                    record_name_node = record_child
-                elif record_child.type == "field":
-                    field_name = ""
-                    field_value = ""
-
-                    for field_child in record_child.children:
-                        if field_child.type == "field_name":
-                            field_name = field_child.text.decode("utf-8")
-                        if field_child.type == "string":
-                            field_value = field_child.text.decode("utf-8")
-
-                    fields.append((field_name, field_value))
-
-            if record_type_node and record_name_node:
-                record_type = record_type_node.text.decode("utf-8")
-                record_name = record_name_node.text.decode("utf-8")
-
-                pv_obj = PV(record_type, record_name, fields, comment)
-                pv_list.append(pv_obj)
-
-    logging.debug("List of PVs found ")
-    for pv in pv_list:
-        logging.debug(pv.print())
-    return pv_list
+    # From a tree-sitter node built a list of object PV class
+    def builtPVsFromNode(self):
+        logging.info("Building PVs from node")
+        if self.tree is None:
+            raise PVParserError(
+                "Parser tree is empty. You need to parse a text before building PVs."
+            )
+        root_node = self.tree.root_node
+        if root_node.has_error:
+            raise PVParserError(
+                "Syntax analysing incorrect, check syntax or if it is real EPICS databases."
+            )
+        else:
+            logging.info("Syntax analysing correct")
+        pv_list = []
+        lastComment = ""
+        for child in root_node.children:
+            if child.type == "comment":
+                lastComment += child.text.decode("utf-8")
+            elif child.type == "record_instance":
+                record_type_node = None
+                record_name_node = None
+                fields = []
+                comment = lastComment
+                lastComment = ""
+                for record_child in child.children:
+                    if record_child.type == "record_type":
+                        record_type_node = record_child
+                    elif record_child.type == "record_name":
+                        record_name_node = record_child
+                    elif record_child.type == "field":
+                        field_name = ""
+                        field_value = ""
+                        for field_child in record_child.children:
+                            if field_child.type == "field_name":
+                                field_name = field_child.text.decode("utf-8")
+                            if field_child.type == "string":
+                                field_value = field_child.text.decode("utf-8")
+                        fields.append((field_name, field_value))
+                if record_type_node and record_name_node:
+                    record_type = record_type_node.text.decode("utf-8")
+                    record_name = record_name_node.text.decode("utf-8")
+                    pv_obj = PV(record_type, record_name, fields, comment)
+                    pv_list.append(pv_obj)
+        logging.debug("List of PVs found ")
+        for pv in pv_list:
+            logging.debug(pv.print())
+        return pv_list

@@ -1,16 +1,7 @@
-from tree_sitter import Language, Parser
-from PV import PV, builtPVsFromNode
+import PV
 import argparse
 import logging
 
-###Py Tree sitter configuration
-Language.build_library(
-    # Store the library in the `build` directory
-    "build/my-languages.so",
-    # Include one or more languages
-    ["tree-sitter-epics/epics-db"],
-)
-DB_LANGUAGE = Language("build/my-languages.so", "epics_db")
 
 #### Parser Argument declaration
 parser = argparse.ArgumentParser(prog="Depict", description="Document EPICs daTabase")
@@ -49,17 +40,13 @@ else:
 
 logging.basicConfig(level=arg_debug)
 
-parserTree = Parser()
-parserTree.set_language(DB_LANGUAGE)
-
-with open(args.inputFile, "r") as file:
-    # Lire tout le contenu en une seule chaîne
-    code = file.read()
-
-tree = parserTree.parse(bytes(code, "utf-8"))
-root_node = tree.root_node
-pv_list = builtPVsFromNode(root_node)
 try:
+    with open(args.inputFile, "r") as file:
+        code = file.read()
+    pvParser= PV.PVParser()
+    pvParser.parse(code)
+    pv_list = pvParser.builtPVsFromNode()
+
     my_file = open(arg_input)
     open(arg_output, "w").close()
     output_file = open(arg_output, "a")
@@ -80,12 +67,11 @@ try:
 
         logging.info(outputStr)
         output_file.write(outputStr)
+    print("Done")
 
-except IOError:
-    my_file.close()
-    output_file.close()
-    logging.error("File not found or path is incorrect")
+except IOError as e:
+    logging.error(e)
+except PV.PVParserError as e:
+    logging.error(e)
 finally:
-    my_file.close()
-    output_file.close()
-    logging.info("Done")
+    logging.info("Finish")
