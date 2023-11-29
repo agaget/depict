@@ -41,9 +41,13 @@ class PV:
 
         outputField = ""
         for field in fields:
-            outputField += field + separator
+            for pvField,value in self.fields:
+                if (field==pvField):
+                    outputField += value.replace('\"','') 
+            outputField+= separator
+            
         output = (
-            self.record_name
+            self.record_name.replace('\"','') 
             + separator
             + self.record_type
             + separator
