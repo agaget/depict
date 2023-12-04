@@ -141,8 +141,11 @@ class PVParser:
                         for field_child in record_child.children:
                             if field_child.type == "field_name":
                                 field_name = field_child.text.decode("utf-8")
+    
                             if field_child.type == "string":
                                 field_value = field_child.text.decode("utf-8")
+                        if (field_name=="DESC" and comment==""):
+                            comment=field_value.replace('\"','')
                         fields.append((field_name, field_value))
                 pv_obj = PV(record_type, record_name, fields, comment)
                 pv_list.append(pv_obj)
