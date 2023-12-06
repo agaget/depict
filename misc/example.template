@@ -1,3 +1,6 @@
+#header
+
+# test
 #Description of my record
 record(ao, "$(PREFIX):myName") {
         field(SIZV,"1024")
