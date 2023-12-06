@@ -1,4 +1,4 @@
-#!/usr/bin/python
+#!/usr/bin/env python
 """Depict, script to get PV information in a supported format.
 
 This module provides PVs name, type, unit and description in:
@@ -9,7 +9,33 @@ import argparse
 import logging
 from pathlib import Path
 
-import PV
+from py_tree_sitter_epics import PV
+
+
+def print_in_format(pv: "PV", fields: "tuple", format_output: "str") -> None:
+    """Print and the selected fields, in the format defined in argument."""
+    if format_output == "csv":
+        separator = ";"
+    elif format_output == "md":
+        separator = "|"
+    output_field = ""
+    for field in fields:
+        for pv_field, value in pv.fields:
+            if field == pv_field:
+                output_field += value.replace('"', "")
+        output_field += separator
+    output = (
+        separator
+        + pv.record_name.replace('"', "")
+        + separator
+        + pv.record_type
+        + separator
+        + output_field
+        + pv.description
+        + separator
+    )
+    logging.info("Print the following PV: %s", output)
+    return output
 
 #### Parser Argument declaration
 parser = argparse.ArgumentParser(prog="Depict", description="Document EPICs daTabase")
@@ -77,7 +103,7 @@ try:
     if args.egu:
         field_list.append("EGU")
     for pv_obj in pv_list:
-        output_str = pv_obj.print_in_format(field_list, args.format) + "\n"
+        output_str = print_in_format(pv_obj,field_list, args.format) + "\n"
 
         logging.info(output_str)
         output_file.write(output_str)
