@@ -1,3 +1,6 @@
+#header
+
+# test
 #Description of my record
 record(ao, "$(PREFIX):myName") {
         field(SIZV,"1024")
@@ -7,6 +10,14 @@ record(ao, "$(PREFIX):myName") {
 
 #Description of my 2nd record
 record(ao, "$(PREFIX):myName2") {
+        field(SIZV,"1024")
+        field(LEN,"1024")
+        field(EGU,A)
+}
+
+
+record(ao, "$(PREFIX):myName2") {
+        field(DESC, "desc of 3rd pv")
         field(SIZV,"1024")
         field(LEN,"1024")
         field(EGU,A)

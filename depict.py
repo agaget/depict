@@ -1,129 +1,123 @@
-#! /usr/bin/env python
+#!/usr/bin/env python
+"""Depict, script to get Record information in a supported format.
 
-import re
-import sys
-import logging
+This module provides Records name, type, unit and description in:
+- Markdown
+- CSV format
+"""
 import argparse
+import logging
+from pathlib import Path
+
+from py_tree_sitter_epics import epicsdb
 
 
-class PV:
-
-    def __init__(self, name, type, unit="", description=""):
-        self.name = name
-        self.type = type
-        self.description = description
-        self.unit = unit
-
-    def print(self,egu,format):
-        if (format=="csv"):
-            logging.info("Find the following PV: " + self.name + ";" + self.type +
-                        ";" + self.description)
-            csv_line=self.name + ";" + self.type + ";" + self.description
-            if egu is True:
-                logging.info("Find the following PV: " + self.name + ";" + self.type +
-                            ";" + self.unit + ";" + self.description)
-                csv_line=self.name + ";" + self.type + ";" + self.unit + ";" + self.description
-            return csv_line
-        elif (format=="md"):
-            logging.info("Find the following PV: " + self.name + ";" + self.type +
-                        ";" + self.description)
-            csv_line="| "+self.name + " | " + self.type + " | " + self.description+ " |"
-            if egu is True:
-                logging.info("Find the following PV: " + self.name + ";" + self.type +
-                            ";" + self.unit + ";" + self.description)
-                csv_line="| "+self.name + " | " + self.type + " | " + self.unit + " | " + self.description+" | "
-            return csv_line
+def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None:
+    """Print and the selected fields, in the format defined in argument."""
+    if format_output == "csv":
+        separator = ";"
+    elif format_output == "md":
+        separator = "|"
+    output_field = ""
+    for field in fields:
+        for pv_field, value in pv.fields:
+            if field == pv_field:
+                output_field += value
+        output_field += separator
+    output = (
+        separator
+        + pv.record_name
+        + separator
+        + pv.record_type
+        + separator
+        + output_field
+        + pv.description
+        + separator
+    )
+    logging.info("Print the following Record: %s", output)
+    return output
 
 
-parser = argparse.ArgumentParser(prog='Depict',
-                                 description='Document EPICs daTabase')
-parser = argparse.ArgumentParser(
-    description='Script to serialize EPICS records to csv file')
-parser.add_argument('inputFile', help='Input file, EPICS format')
-parser.add_argument('outputFile', help='Output file, simple csv format')
-parser.add_argument("-v",
-                    "--verbosity",
-                    type=int,
-                    choices=[0, 1, 2, 3, 4, 5],
-                    help="decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info), 1 (Debug)")
-parser.add_argument("-egu", action="store_true", help="include engineering unit of the record")
-parser.add_argument("-f",
-                    "--format",
-                    choices=["csv","md"],
-                    default="csv",
-                    help="Output format. csv or md")
+def main() -> None:
+    """Program's main entry point."""
+    #### Parser Argument declaration
+    parser = argparse.ArgumentParser(
+        prog="Depict", description="Document EPICs daTabase"
+    )
+    parser = argparse.ArgumentParser(
+        description="Script to serialize EPICS records to csv file",
+    )
+    parser.add_argument("inputFile", help="Input file, EPICS format")
+    parser.add_argument("outputFile", help="Output file, simple csv format")
+    parser.add_argument(
+        "-v",
+        "--verbosity",
+        type=int,
+        choices=[0, 1, 2, 3, 4, 5],
+        help="""
+    decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info), 1 (Debug)
+    """,  # noqa: E501
+    )
+    parser.add_argument(
+        "-egu",
+        action="store_true",
+        help="include engineering unit of the record",
+    )
+    parser.add_argument(
+        "-f",
+        "--format",
+        choices=["csv", "md"],
+        default="csv",
+        help="Output format. csv or md",
+    )
 
-args = parser.parse_args()
-arg_input = args.inputFile
-arg_output = args.outputFile
-if (args.verbosity == None):
-    arg_debug = logging.WARNING
-else:
-    arg_debug = args.verbosity * 10
+    args = parser.parse_args()
+    arg_input = args.inputFile
+    arg_output = args.outputFile
 
-logging.basicConfig(level=arg_debug)
-isComment = False
-isRecord = False
-commentMatch = "#.*"
-unit = ""
-description = ""
-try:
-    my_file = open(arg_input)
-    open(arg_output, "w").close()
-    output_file = open(arg_output, "a")
-    if args.format=="md":
-       logging.info("md format")
-       if args.egu:            
-            outputStr ="| Name  | Type| Unit | Description |\n| :--------------- |:---------------:|-----:| -----:|\n"
-       else:               
-            outputStr ="| Name  | Type|  Description |\n :--------------- |:---------------:| -----:|\n"
-        
-       output_file.write(outputStr)
+    arg_debug = logging.WARNING if args.verbosity is None else args.verbosity * 10
 
-    for line in my_file:
-        #Description
-        m = re.search(r"#+(?P<desc>.*)", line)
-        if m is not None:
-            logging.debug(line + " is a comment!")
-            description = m.group('desc')
-            isComment = True
-        else:
-            #Record
-            m = re.search(
-                r"record(\s)*\((\s)*(?P<type>[a-zA-Z]+)(\s)*,(\s)*\"(?P<name>[a-zA-Z0-9(){}$_:-]+)\"",
-                line)
-            if m is not None:
-                logging.debug(line + " is a record.")
-                name = m.group('name')
-                type = m.group('type')
-                isRecord = True
+    logging.basicConfig(level=arg_debug)
+
+    try:
+        with Path.open(arg_input) as file:
+            code = file.read()
+        record_parser = epicsdb.DbParser()
+        record_parser.parse(code)
+        record_list = record_parser.build_records_list()
+
+        Path.open(arg_output, "w").close()
+        output_file = Path.open(arg_output, "a")
+        if args.format == "md":
+            logging.info("md format")
+            if args.egu:
+                output_str = """| Name  | Type| Unit | Description |
+| :--------------- |:---------------:|-----:| -----:|
+"""
             else:
-                #Engineering unit
-                if (args.egu is True) :
-                    m = re.search(
-                        r"(\s)*field(\s)*\((\s)*EGU(\s)*,(\s)*\"*(?P<unit>[a-zA-Z0-9/.]+)\"*",
-                        line)
-                    if m is not None:
-                        logging.debug(line + " is an engineering unit")
-                        unit = m.group('unit')
+                output_str = """| Name  | Type|  Description |
+| :--------------- |:---------------:| -----:|
+"""
 
-               
-                # } for end of the record
-                m = re.search(r"^(})*$", line)
-                if m is not None and isRecord is True:
-                    pv = PV(name, type, unit, description)
-                    outputStr = pv.print(args.egu,args.format) + "\n"
-                    output_file.write(outputStr)
-                    isRecord = False
-                    isComment = False
-                    description = ""
-                    unit= ""
+            output_file.write(output_str)
 
-except IOError:
-    my_file.close()
-    output_file.close()
-    logging.error("File not found or path is incorrect")
-finally:
-    my_file.close()
-    output_file.close()
-    logging.info("exit")
+        field_list = []
+        if args.egu:
+            field_list.append("EGU")
+        for record_obj in record_list:
+            output_str = print_in_format(record_obj, field_list, args.format) + "\n"
+
+            logging.info(output_str)
+            output_file.write(output_str)
+        logging.info("Done")
+
+    except OSError:
+        logging.exception()
+    except epicsdb.DbParserError:
+        logging.exception()
+    finally:
+        logging.info("Finish")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,24 @@
+[tool.poetry]
+name = "depict"
+version = "0.1.0"
+description = "Document EPICs daTabase"
+authors = ["Alexis Gaget <alexis.gaget@cea.fr>"]
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.10"
+tree-sitter = "^0.20.4"
+py-tree-sitter-epics = "^0.1.1"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+select = ["ALL"]
+ignore = [
+  # one-blank-line-before-class
+  "D203",
+  # multi-line-summary-second-line
+  "D213",
+]
