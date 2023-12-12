@@ -91,15 +91,13 @@ def main() -> None:
         if args.format == "md":
             logging.info("md format")
             if args.egu:
-                output_str = """
-    | Name  | Type| Unit | Description |
-    | :--------------- |:---------------:|-----:| -----:|
-    """
+                output_str = """| Name  | Type| Unit | Description |
+| :--------------- |:---------------:|-----:| -----:|
+"""
             else:
-                output_str = """
-    | Name  | Type|  Description |
-    | :--------------- |:---------------:| -----:|
-    """
+                output_str = """| Name  | Type|  Description |
+| :--------------- |:---------------:| -----:|
+"""
 
             output_file.write(output_str)
 
