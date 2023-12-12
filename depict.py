@@ -22,11 +22,11 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     for field in fields:
         for pv_field, value in pv.fields:
             if field == pv_field:
-                output_field += value.replace('"', "")
+                output_field += value
         output_field += separator
     output = (
         separator
-        + pv.record_name.replace('"', "")
+        + pv.record_name
         + separator
         + pv.record_type
         + separator
