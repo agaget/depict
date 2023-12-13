@@ -2,14 +2,14 @@
 
 [[package]]
 name = "py-tree-sitter-epics"
-version = "0.1.4"
+version = "0.1.5"
 description = "Facilitate tree-sitter-epics parsing in python"
 category = "main"
 optional = false
 python-versions = ">=3.10,<4.0"
 files = [
-    {file = "py_tree_sitter_epics-0.1.4-py3-none-any.whl", hash = "sha256:d394d722e0b87362bf6692b98547a76eaeff720227271bdd73f91a4822d77987"},
-    {file = "py_tree_sitter_epics-0.1.4.tar.gz", hash = "sha256:4b14147521523c90997d2c71d9d57d4ebc3af5e5a425b796fbea7a52e66a2169"},
+    {file = "py_tree_sitter_epics-0.1.5-py3-none-any.whl", hash = "sha256:f483c52eeee0c33db8600715019096e17d1ee604ed8a8b37e264c6388a570374"},
+    {file = "py_tree_sitter_epics-0.1.5.tar.gz", hash = "sha256:4bd0123fbbfe5673dcd5499119125cfcce5bbe63fe2841f74e69d0fa5b129bb0"},
 ]
 
 [[package]]
