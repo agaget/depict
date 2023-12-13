@@ -26,6 +26,7 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
         output_field += separator
     output = (
         separator
+        + " "
         + pv.record_name
         + separator
         + pv.record_type
@@ -42,7 +43,7 @@ def main() -> None:
     """Program's main entry point."""
     #### Parser Argument declaration
     parser = argparse.ArgumentParser(
-        prog="Depict", description="Document EPICs daTabase"
+        prog="Depict", description="Document EPICs daTabase",
     )
     parser = argparse.ArgumentParser(
         description="Script to serialize EPICS records to csv file",
@@ -92,11 +93,11 @@ def main() -> None:
             logging.info("md format")
             if args.egu:
                 output_str = """| Name  | Type| Unit | Description |
-| :--------------- |:---------------:|-----:| -----:|
+| :--------------- | :---------| :-----| :-----|
 """
             else:
-                output_str = """| Name  | Type|  Description |
-| :--------------- |:---------------:| -----:|
+                output_str = """| Name  | Type| Description |
+| :--------------- | :---------| :-----|
 """
 
             output_file.write(output_str)
