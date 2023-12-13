@@ -1,8 +1,10 @@
 # DEPICT : Document EPICs daTabase
 ## Description
-Script to extract records, their name, type and an eventual description put in comment above and format them into a csv  file or markdown file.   The engineering unit (`EGU`) can also been included with a dedicated option.
+Script to extract records, their name, type and an eventual description put in comment above and format them into a csv  file or markdown file.   The engineering unit (`EGU`) can also been included with a dedicated option. If no comments is found above the PV the field DESC is used .
 Input file
 ``` 
+#HEADER of my file
+
 #Description of my record
 record(ao, "$(PREFIX):myName") {
         field(SIZV,"1024")
@@ -17,30 +19,54 @@ record(ao, "$(PREFIX):myName2") {
         field(EGU,A)
 }
 
+record(ao, "$(PREFIX):myName2") {
+        field(DESC, "desc of 3rd pv")
+        field(SIZV,"1024")
+        field(LEN,"1024")
+        field(EGU,A)
+}
 ``` 
 
 Output file in CSV
 ``` 
-$(PREFIX):myName;ao;mV;Description of my record
-$(PREFIX):myName2;ao;A;Description of my 2nd record
-
+; $(PREFIX):myName;ao;mV; test Description of my record ;
+; $(PREFIX):myName2;ao;A;Description of my 2nd record ;
+; $(PREFIX):myName3;ao;A;desc of 3rd pv;
 ``` 
 Or in Markdown
 ``` 
 | Name  | Type| Unit | Description |
-| :--------------- |:---------------:|-----:| -----:|
-| $(PREFIX):myName | ao | mV | Description of my record | 
-| $(PREFIX):myName2 | ao | A | Description of my 2nd record | 
-
+| :--------------- | :---------| :-----| :-----|
+| $(PREFIX):myName|ao|mV| test Description of my record |
+| $(PREFIX):myName2|ao|A|Description of my 2nd record |
+| $(PREFIX):myName3|ao|A|desc of 3rd pv|
 ``` 
 equivalent to
 
 | Name  | Type| Unit | Description |
-| :--------------- |:---------------:|-----:| -----:|
-| $(PREFIX):myName | ao | mV | Description of my record | 
-| $(PREFIX):myName2 | ao | A | Description of my 2nd record | 
+| :--------------- | :---------| :-----| :-----|
+| $(PREFIX):myName|ao|mV| test Description of my record |
+| $(PREFIX):myName2|ao|A|Description of my 2nd record |
+| $(PREFIX):myName3|ao|A|desc of 3rd pv|
 
+## Build using Poetry
 
+First, install Poetry.
+Refer to the [Poetry](https://duckduckgo.com) for instructions.
+
+To build the project,
+you can run:
+
+``` bash
+poetry install
+poetry build
+```
+
+##Execution
+
+``` bash
+poetry run depict -f md misc/example.template /tmp/yeah.md
+```
 ## Usage
  ```
 usage: depict.py [-h] [-v {0,1,2,3,4,5}] [-egu] [-f {csv,md}] inputFile outputFile
