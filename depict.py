@@ -7,6 +7,7 @@ This module provides Records name, type, unit and description in:
 """
 import argparse
 import logging
+import os
 from pathlib import Path
 
 from py_tree_sitter_epics import epicsdb
@@ -38,6 +39,53 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     logging.info("Print the following Record: %s", output)
     return output
 
+def depict_file(input_file: "str", output_file: "str", format: "str", egu: "bool") -> None:
+    with Path.open(input_file) as file:
+        code = file.read()
+    record_parser = epicsdb.DbParser()
+    record_parser.parse(code)
+    record_list = record_parser.build_records_list()
+
+    Path.open(output_file, "w").close()
+    output_file = Path.open(output_file, "a")
+    if format == "md":
+        logging.info("md format")
+        if egu:
+            output_str = """| Name  | Type| Unit | Description |
+| :--------------- | :---------| :-----| :-----|
+"""
+        else:
+            output_str = """| Name  | Type| Description |
+| :--------------- | :---------| :-----|
+"""
+
+        output_file.write(output_str)
+
+    field_list = []
+    if egu:
+        field_list.append("EGU")
+    for record_obj in record_list:
+        output_str = print_in_format(record_obj, field_list, format) + "\n"
+
+        logging.info(output_str)
+        output_file.write(output_str)
+    logging.info("Done")
+
+def depict_folder(input_folder: "str", output_folder: "str", format: "str", egu: "bool") -> None:
+    logging.info("Print the *.template files of the following folder : %s", input_folder)
+    for filename in os.listdir(input_folder):
+        # Check if the file has a .template extension
+        if filename.endswith('.template'):
+            file_path = os.path.join(input_folder, filename)
+            if format == "md" :
+                output_file = filename.replace('.template','.md')
+            elif format == "csv" :
+                output_file = filename.replace('.template','.csv')
+            if not os.path.exists(output_folder):
+                os.makedirs(output_folder)
+            output_path = os.path.join(output_folder, output_file)
+            logging.info("Using Depict on %s : output in %s", file_path, output_path)
+            depict_file(file_path, output_path, format, egu)
 
 def main() -> None:
     """Program's main entry point."""
@@ -48,8 +96,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Script to serialize EPICS records to csv file",
     )
-    parser.add_argument("inputFile", help="Input file, EPICS format")
-    parser.add_argument("outputFile", help="Output file, simple csv format")
+    parser.add_argument("inputFile", help="Input file, EPICS format, or folder if -r option is specified")
+    parser.add_argument("outputFile", help="Output file, or folder if -r option is specified")
     parser.add_argument(
         "-v",
         "--verbosity",
@@ -72,6 +120,12 @@ def main() -> None:
         help="Output format. csv or md",
     )
 
+    parser.add_argument(
+        "-r",
+        action="store_true",
+        help="recursively use depict on all .template files found in the input folder. New files are created in the output folder and have the same name as the .template files but with .md or .csv extension, depending on the chosen format",
+    )
+
     args = parser.parse_args()
     arg_input = args.inputFile
     arg_output = args.outputFile
@@ -81,36 +135,16 @@ def main() -> None:
     logging.basicConfig(level=arg_debug)
 
     try:
-        with Path.open(arg_input) as file:
-            code = file.read()
-        record_parser = epicsdb.DbParser()
-        record_parser.parse(code)
-        record_list = record_parser.build_records_list()
-
-        Path.open(arg_output, "w").close()
-        output_file = Path.open(arg_output, "a")
-        if args.format == "md":
-            logging.info("md format")
-            if args.egu:
-                output_str = """| Name  | Type| Unit | Description |
-| :--------------- | :---------| :-----| :-----|
-"""
+        if args.r:
+            if not os.path.isdir(arg_input):
+                raise NotADirectoryError("-r option specified : input directory not found or is not a directory")
             else:
-                output_str = """| Name  | Type| Description |
-| :--------------- | :---------| :-----|
-"""
-
-            output_file.write(output_str)
-
-        field_list = []
-        if args.egu:
-            field_list.append("EGU")
-        for record_obj in record_list:
-            output_str = print_in_format(record_obj, field_list, args.format) + "\n"
-
-            logging.info(output_str)
-            output_file.write(output_str)
-        logging.info("Done")
+                depict_folder(arg_input, arg_output, args.format, args.egu)
+        else:
+            if not os.path.isfile(arg_input):
+                raise FileNotFoundError("-r option not specified : input file not found or is a directory")
+            else:
+                depict_file(arg_input, arg_output, args.format, args.egu)
 
     except OSError:
         logging.exception()
