@@ -75,12 +75,12 @@ def depict_folder(input_folder: "str", output_folder: "str", format: "str", egu:
     logging.info("Print the *.template files of the following folder : %s", input_folder)
     for filename in os.listdir(input_folder):
         # Check if the file has a .template extension
-        if filename.endswith('.template'):
+        if filename.endswith(('.template','.db')):
             file_path = os.path.join(input_folder, filename)
-            if format == "md" :
-                output_file = filename.replace('.template','.md')
-            elif format == "csv" :
-                output_file = filename.replace('.template','.csv')
+            if filename.endswith('.template'):
+                output_file = filename.replace('.template',f'.{format}')
+            if filename.endswith('.db'):
+                output_file = filename.replace('.db',f'.{format}')    
             if not os.path.exists(output_folder):
                 os.makedirs(output_folder)
             output_path = os.path.join(output_folder, output_file)
