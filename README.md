@@ -70,6 +70,11 @@ poetry build
 ``` bash
 poetry run depict -f md misc/example.template /tmp/yeah.md
 ```
+
+```bash
+poetry run depict -f md -egu -r misc/example_folder /tmp/depict_example
+```
+
 ## Usage
  ```
 usage: depict.py [-h] [-v {0,1,2,3,4,5}] [-egu] [-f {csv,md}] [-r] inputFile outputFile
