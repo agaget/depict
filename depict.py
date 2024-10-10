@@ -46,29 +46,43 @@ def depict_file(input_file: "str", output_file: "str", format: "str", egu: "bool
     record_parser.parse(code)
     record_list = record_parser.build_records_list()
 
+    # cleaning old output_file content
     Path.open(output_file, "w").close()
-    output_file = Path.open(output_file, "a")
-    if format == "md":
-        logging.info("md format")
-        if egu:
-            output_str = """| Name  | Type| Unit | Description |
+
+    # appending new lines to output_file
+    with Path.open(output_file, "a") as file :
+        if format == "md":
+            logging.info("md format")
+            if egu:
+                output_str = """| Name  | Type| Unit | Description |
 | :--------------- | :---------| :-----| :-----|
 """
-        else:
-            output_str = """| Name  | Type| Description |
+            else:
+                output_str = """| Name  | Type| Description |
 | :--------------- | :---------| :-----|
 """
 
-        output_file.write(output_str)
+            file.write(output_str)
 
-    field_list = []
-    if egu:
-        field_list.append("EGU")
-    for record_obj in record_list:
-        output_str = print_in_format(record_obj, field_list, format) + "\n"
+        field_list = []
+        if egu:
+            field_list.append("EGU")
+        for record_obj in record_list:
+            output_str = print_in_format(record_obj, field_list, format) + "\n"
 
-        logging.info(output_str)
-        output_file.write(output_str)
+            logging.info(output_str)
+            file.write(output_str)
+    
+    # rewriting files but escaping dollar characters by preceeding them with backslash
+    if format == "md":
+        logging.info("Escaping $ in output file")
+        # reading current content of putput_file
+        with Path.open(output_file) as file:
+            output = file.read()
+        output = output.replace("$","\$")
+        # rewriting the file with modified content
+        with Path.open(output_file,"w") as file:
+            file.write(output)
     logging.info("Done")
 
 def depict_folder(input_folder: "str", output_folder: "str", format: "str", egu: "bool") -> None:
@@ -117,13 +131,13 @@ def main() -> None:
         "--format",
         choices=["csv", "md"],
         default="csv",
-        help="Output format. csv or md",
+        help="Output format. csv or md. For md, '$' in the output file are escaped by preceeding them with '\\'",
     )
 
     parser.add_argument(
         "-r",
         action="store_true",
-        help="recursively use depict on all .template files found in the input folder. New files are created in the output folder and have the same name as the .template files but with .md or .csv extension, depending on the chosen format",
+        help="Recursively use depict on all .template files found in the input folder. New files are created in the output folder and have the same name as the .template files but with .md or .csv extension, depending on the chosen format",
     )
 
     args = parser.parse_args()

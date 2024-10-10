@@ -91,8 +91,7 @@ options:
                         decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info), 1 (Debug)
   -egu                  include engineering unit of the record
   -f {csv,md}, --format {csv,md}
-                        Output format. csv or md
-  -r                    recursively use depict on all .template files found in the input folder. New files are created in
-                        the output folder and have the same name as the .template files but with .md or .csv extension,
-                        depending on the chosen format
+                        Output format. csv or md. For md, '$' in the output file are escaped by preceeding them with '\'
+  -r                    Recursively use depict on all .template files found in the input folder. New files are created in the output folder and have the
+                        same name as the .template files but with .md or .csv extension, depending on the chosen format
  ``` 
