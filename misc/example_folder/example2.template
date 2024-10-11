@@ -1,25 +1,32 @@
 #header
 
 # test
+
 #Description of my record
 record(ao, "$(PREFIX):myName4") {
-        field(SIZV,"1024")
-        field(LEN,"1024")
+        field(DRVL,"0")
+        field(DRVH,"500")
         field(EGU ,"mV")
 }
 
 #Description of my 2nd record
 record(ao, "$(PREFIX):myName5") {
-        field(SIZV,"1024")
-        field(LEN,"1024")
+        field(DRVL,"-1000")
+        field(DRVH,"1000")
         field(EGU,A)
 }
 
 
 record(ao, "$(PREFIX):myName6") {
         field(DESC, "desc of 3rd pv")
-        field(SIZV,"1024")
-        field(LEN,"1024")
+        field(DRVL,"-1000")
+        field(DRVH,"1000")
         field(EGU,A)
 }
 
+record(ao, "$(PREFIX):myName7") {
+        field(DESC, "desc of 4th pv")
+        field(DRVL,"0")
+        field(DRVH,"1000")
+        field(EGU,A)
+}
