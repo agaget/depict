@@ -39,7 +39,7 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     logging.info("Print the following Record: %s", output)
     return output
 
-def depict_file(input_file: "str", output_file: "str", format: "str", egu: "bool") -> None:
+def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list") -> None:
     with Path.open(input_file) as file:
         code = file.read()
     record_parser = epicsdb.DbParser()
@@ -53,20 +53,22 @@ def depict_file(input_file: "str", output_file: "str", format: "str", egu: "bool
     with Path.open(output_file, "a") as file :
         if format == "md":
             logging.info("md format")
-            if egu:
-                output_str = """| Name  | Type| Unit | Description |
-| :--------------- | :---------| :-----| :-----|
+            if fields != []:
+                fields_header=' | '.join(fields)
+                fields_header_separator=""
+                for i in range (len(fields)):
+                    fields_header_separator=''.join([fields_header_separator,' :---|'])
+                output_str = f"""| Name | Type | {fields_header} | Description |
+| :--------------- | :---------| {fields_header_separator} :-----|
 """
             else:
-                output_str = """| Name  | Type| Description |
+                output_str = """| Name | Type | Description |
 | :--------------- | :---------| :-----|
 """
 
             file.write(output_str)
 
-        field_list = []
-        if egu:
-            field_list.append("EGU")
+        field_list = fields
         for record_obj in record_list:
             output_str = print_in_format(record_obj, field_list, format) + "\n"
 
@@ -85,7 +87,7 @@ def depict_file(input_file: "str", output_file: "str", format: "str", egu: "bool
             file.write(output)
     logging.info("Done")
 
-def depict_folder(input_folder: "str", output_folder: "str", format: "str", egu: "bool") -> None:
+def depict_folder(input_folder: "str", output_folder: "str", format: "str", fields: "list") -> None:
     logging.info("Print the *.template files of the following folder : %s", input_folder)
     for filename in os.listdir(input_folder):
         # Check if the file has a .template extension
@@ -99,7 +101,7 @@ def depict_folder(input_folder: "str", output_folder: "str", format: "str", egu:
                 os.makedirs(output_folder)
             output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
-            depict_file(file_path, output_path, format, egu)
+            depict_file(file_path, output_path, format, fields)
 
 def main() -> None:
     """Program's main entry point."""
@@ -121,11 +123,7 @@ def main() -> None:
     decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info), 1 (Debug)
     """,  # noqa: E501
     )
-    parser.add_argument(
-        "-egu",
-        action="store_true",
-        help="include engineering unit of the record",
-    )
+
     parser.add_argument(
         "-f",
         "--format",
@@ -138,6 +136,14 @@ def main() -> None:
         "-r",
         action="store_true",
         help="Recursively use depict on all .template files found in the input folder. New files are created in the output folder and have the same name as the .template files but with .md or .csv extension, depending on the chosen format",
+    )
+
+    parser.add_argument(
+        "--fields",
+        nargs="*",
+        type=str,
+        default=[],
+        help="list of record fields to be included. Needs to be placed AFTER positional arguments",
     )
 
     args = parser.parse_args()
@@ -153,12 +159,12 @@ def main() -> None:
             if not os.path.isdir(arg_input):
                 raise NotADirectoryError("-r option specified : input directory not found or is not a directory")
             else:
-                depict_folder(arg_input, arg_output, args.format, args.egu)
+                depict_folder(arg_input, arg_output, args.format, args.fields)
         else:
             if not os.path.isfile(arg_input):
                 raise FileNotFoundError("-r option not specified : input file not found or is a directory")
             else:
-                depict_file(arg_input, arg_output, args.format, args.egu)
+                depict_file(arg_input, arg_output, args.format, args.fields)
 
     except OSError:
         logging.exception()
