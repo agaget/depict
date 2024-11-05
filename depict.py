@@ -39,21 +39,18 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     logging.info("Print the following Record: %s", output)
     return output
 
-def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list", one_file:"bool") -> None:
+def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list", one_file:"bool", output_folder:"str") -> None:
     with Path.open(input_file) as file:
         code = file.read()
     record_parser = epicsdb.DbParser()
     record_parser.parse(code)
     record_list = record_parser.build_records_list()
 
-    if not one_file:
-        # cleaning old output_file content
-        Path.open(output_file, "w").close()
+    # cleaning old output_file content
+    Path.open(output_file, "w").close()
 
     # appending new lines to output_file
     with Path.open(output_file, "a") as file :
-        if one_file:
-            output_str = f"**{input_file}**"
         if format == "md":
             logging.info("md format")
             if fields != []:
@@ -81,7 +78,7 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
     # rewriting files but escaping dollar characters by preceeding them with backslash
     if format == "md":
         logging.info("Escaping $ in output file")
-        # reading current content of putput_file
+        # reading current content of output_file
         with Path.open(output_file) as file:
             output = file.read()
         output = output.replace("$","\$")
@@ -90,8 +87,27 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
             file.write(output)
     logging.info("Done")
 
+    if one_file:
+        single_output_file = os.path.join(output_folder, "database_doc.md")
+        logging.info("Writing output in a single file")
+        # reading current content of output_file
+        with Path.open(output_file) as file:
+            db_doc = file.read()
+        # appending file content to single output_file
+        last_slash_index = input_file.rfind('/')
+        # Get the substring starting from the character after the last "/"
+        input_file_name = input_file[last_slash_index + 1:]
+        db_name = f"\r**{input_file_name}**\r \r"
+        with Path.open(single_output_file, "a") as file :
+            file.write(db_name)
+            file.write(db_doc)
+
 def depict_folder(input_folder: "str", output_folder: "str", format: "str", fields: "list", one_file:"bool") -> None:
     logging.info("Print the *.template files of the following folder : %s", input_folder)
+    if one_file:
+        single_output_file = os.path.join(output_folder, "database_doc.md")
+        # cleaning old output_file content
+        Path.open(single_output_file, "w").close()
     for filename in os.listdir(input_folder):
         # Check if the file has a .template extension
         if filename.endswith(('.template','.db')):
@@ -102,12 +118,10 @@ def depict_folder(input_folder: "str", output_folder: "str", format: "str", fiel
                 output_file = filename.replace('.db',f'.{format}')    
             if not os.path.exists(output_folder):
                 os.makedirs(output_folder)
-            if one_file:
-                output_path = os.path.join(output_folder, "db.md")
             else :
                 output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
-            depict_file(file_path, output_path, format, fields, one_file)
+            depict_file(file_path, output_path, format, fields, one_file, output_folder)
 
 
 def main() -> None:
