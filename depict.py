@@ -182,7 +182,7 @@ def main() -> None:
     logging.basicConfig(level=arg_debug)
 
     try:
-        if args.r:
+        if args.recursive:
             if not os.path.isdir(arg_input):
                 raise NotADirectoryError("-r option specified : input directory not found or is not a directory")
             else:
