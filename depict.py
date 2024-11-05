@@ -39,18 +39,21 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     logging.info("Print the following Record: %s", output)
     return output
 
-def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list") -> None:
+def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list", one_file:"bool") -> None:
     with Path.open(input_file) as file:
         code = file.read()
     record_parser = epicsdb.DbParser()
     record_parser.parse(code)
     record_list = record_parser.build_records_list()
 
-    # cleaning old output_file content
-    Path.open(output_file, "w").close()
+    if not one_file:
+        # cleaning old output_file content
+        Path.open(output_file, "w").close()
 
     # appending new lines to output_file
     with Path.open(output_file, "a") as file :
+        if one_file:
+            output_str = f"**{input_file}**"
         if format == "md":
             logging.info("md format")
             if fields != []:
@@ -87,7 +90,7 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
             file.write(output)
     logging.info("Done")
 
-def depict_folder(input_folder: "str", output_folder: "str", format: "str", fields: "list") -> None:
+def depict_folder(input_folder: "str", output_folder: "str", format: "str", fields: "list", one_file:"bool") -> None:
     logging.info("Print the *.template files of the following folder : %s", input_folder)
     for filename in os.listdir(input_folder):
         # Check if the file has a .template extension
@@ -99,9 +102,13 @@ def depict_folder(input_folder: "str", output_folder: "str", format: "str", fiel
                 output_file = filename.replace('.db',f'.{format}')    
             if not os.path.exists(output_folder):
                 os.makedirs(output_folder)
-            output_path = os.path.join(output_folder, output_file)
+            if one_file:
+                output_path = os.path.join(output_folder, "db.md")
+            else :
+                output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
-            depict_file(file_path, output_path, format, fields)
+            depict_file(file_path, output_path, format, fields, one_file)
+
 
 def main() -> None:
     """Program's main entry point."""
@@ -146,6 +153,12 @@ def main() -> None:
         help="list of record fields to be included. Needs to be placed AFTER positional arguments",
     )
 
+    parser.add_argument(
+        "--one-file",
+        action="store_true",
+        help="output is an single file",
+    )
+
     args = parser.parse_args()
     arg_input = args.inputFile
     arg_output = args.outputFile
@@ -159,12 +172,12 @@ def main() -> None:
             if not os.path.isdir(arg_input):
                 raise NotADirectoryError("-r option specified : input directory not found or is not a directory")
             else:
-                depict_folder(arg_input, arg_output, args.format, args.fields)
+                depict_folder(arg_input, arg_output, args.format, args.fields, args.one_file)
         else:
             if not os.path.isfile(arg_input):
                 raise FileNotFoundError("-r option not specified : input file not found or is a directory")
             else:
-                depict_file(arg_input, arg_output, args.format, args.fields)
+                depict_file(arg_input, arg_output, args.format, args.fields, args.one_file)
 
     except OSError:
         logging.exception()
