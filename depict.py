@@ -104,6 +104,7 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
         with Path.open(single_output_file, "a") as file :
             file.write(db_name)
             file.write(db_doc)
+        os.remove(output_file)
 
 def depict_folder(input_folder: "str", output_folder: "str", format: "str", fields: "list", one_file:"bool") -> None:
     logging.info("Print the *.template files of the following folder : %s", input_folder)
