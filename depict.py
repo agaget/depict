@@ -158,6 +158,7 @@ def main() -> None:
 
     parser.add_argument(
         "-r",
+        "--recursive",
         action="store_true",
         help="Recursively use depict on all .template files found in the input folder. New files are created in the output folder and have the same name as the .template files but with .md or .csv extension, depending on the chosen format",
     )
@@ -173,7 +174,7 @@ def main() -> None:
     parser.add_argument(
         "--one-file",
         action="store_true",
-        help="output is an single file",
+        help="output is an single file (only use with --recursive)",
     )
 
     args = parser.parse_args()

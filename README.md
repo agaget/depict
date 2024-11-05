@@ -76,14 +76,21 @@ poetry run depict -f md misc/example.template /tmp/yeah.md
 ```bash
 poetry run depict -f md -r misc/example_folder /tmp/depict_example
 ```
+
 :warning: : `--fields` must be placed at the end of the command 
 ```bash
 poetry run depict -f md -r misc/example_folder /tmp/depict_example --fields EGU DRVL DRVH
 ```
 
+:warning: : `--fields` must be placed at the end of the command 
+```bash
+poetry run depict -f md -r --one-file misc/example_folder /tmp/depict_example --fields EGU DRVL DRVH
+```
+
 ## Usage
  ```
-usage: depict.py [-h] [-v {0,1,2,3,4,5}] [-f {csv,md}] [-r] [--fields [FIELDS ...]] inputFile outputFile
+usage: depict.py [-h] [-v {0,1,2,3,4,5}] [-f {csv,md}] [-r] [--fields [FIELDS ...]] [--one-file]
+                 inputFile outputFile
 
 Script to serialize EPICS records to csv file
 
@@ -94,8 +101,8 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   -v {0,1,2,3,4,5}, --verbosity {0,1,2,3,4,5}
-                        decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info),
-                        1 (Debug)
+                        decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2
+                        (Info), 1 (Debug)
   -f {csv,md}, --format {csv,md}
                         Output format. csv or md. For md, '$' in the output file are escaped by preceeding
                         them with '\'
@@ -103,5 +110,7 @@ options:
                         are created in the output folder and have the same name as the .template files but
                         with .md or .csv extension, depending on the chosen format
   --fields [FIELDS ...]
-                        list of record fields to be included. Needs to be placed AFTER positional arguments
+                        list of record fields to be included. Needs to be placed AFTER positional
+                        arguments
+  --one-file            output is an single file
  ``` 
