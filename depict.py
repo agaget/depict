@@ -88,18 +88,14 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
     logging.info("Done")
 
     if one_file:
-        last_slash_index = output_file.rfind('/')
-        # Get the substring starting from the character after the last "/"
-        output_folder = output_file[:last_slash_index]
+        output_folder = os.path.dirname(output_file)
         single_output_file = os.path.join(output_folder, "database_doc.md")
         logging.info("Writing output in a single file")
         # reading current content of output_file
         with Path.open(output_file) as file:
             db_doc = file.read()
         # appending file content to single output_file
-        last_slash_index = input_file.rfind('/')
-        # Get the substring starting from the character after the last "/"
-        input_file_name = input_file[last_slash_index + 1:]
+        input_file_name = os.path.basename(input_file)
         db_name = f"\r**{input_file_name}**\r \r"
         with Path.open(single_output_file, "a") as file :
             file.write(db_name)
