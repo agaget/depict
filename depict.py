@@ -188,6 +188,8 @@ def main() -> None:
             else:
                 depict_folder(arg_input, arg_output, args.format, args.fields, args.one_file)
         else:
+            if args.one_file:
+                raise ValueError("--one-file option specifiec : this option can only be used with -r option")
             if not os.path.isfile(arg_input):
                 raise FileNotFoundError("-r option not specified : input file not found or is a directory")
             else:
