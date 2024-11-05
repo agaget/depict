@@ -118,8 +118,7 @@ def depict_folder(input_folder: "str", output_folder: "str", format: "str", fiel
                 output_file = filename.replace('.db',f'.{format}')    
             if not os.path.exists(output_folder):
                 os.makedirs(output_folder)
-            else :
-                output_path = os.path.join(output_folder, output_file)
+            output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
             depict_file(file_path, output_path, format, fields, one_file, output_folder)
 
