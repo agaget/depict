@@ -39,7 +39,7 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     logging.info("Print the following Record: %s", output)
     return output
 
-def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list", one_file:"bool", output_folder:"str") -> None:
+def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list", one_file:"bool") -> None:
     with Path.open(input_file) as file:
         code = file.read()
     record_parser = epicsdb.DbParser()
@@ -88,6 +88,9 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
     logging.info("Done")
 
     if one_file:
+        last_slash_index = output_file.rfind('/')
+        # Get the substring starting from the character after the last "/"
+        output_folder = output_file[:last_slash_index]
         single_output_file = os.path.join(output_folder, "database_doc.md")
         logging.info("Writing output in a single file")
         # reading current content of output_file
@@ -120,7 +123,7 @@ def depict_folder(input_folder: "str", output_folder: "str", format: "str", fiel
                 os.makedirs(output_folder)
             output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
-            depict_file(file_path, output_path, format, fields, one_file, output_folder)
+            depict_file(file_path, output_path, format, fields, one_file)
 
 
 def main() -> None:
