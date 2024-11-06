@@ -39,7 +39,7 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     logging.info("Print the following Record: %s", output)
     return output
 
-def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list", one_file:"bool") -> None:
+def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list") -> None:
     with Path.open(input_file) as file:
         code = file.read()
     record_parser = epicsdb.DbParser()
@@ -87,27 +87,17 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
             file.write(output)
     logging.info("Done")
 
-    if one_file:
-        output_folder = os.path.dirname(output_file)
-        single_output_file = os.path.join(output_folder, "database_doc.md")
-        logging.info("Writing output in a single file")
-        # reading current content of output_file
-        with Path.open(output_file) as file:
-            db_doc = file.read()
-        # appending file content to single output_file
-        input_file_name = os.path.basename(input_file)
-        db_name = f"\r**{input_file_name}**\r \r"
-        with Path.open(single_output_file, "a") as file :
-            file.write(db_name)
-            file.write(db_doc)
-        os.remove(output_file)
-
-def depict_folder(input_folder: "str", output_folder: "str", format: "str", fields: "list", one_file:"bool") -> None:
+def depict_folder(input_folder: "str", output: "str", format: "str", fields: "list", one_file:"bool") -> None:
     logging.info("Print the *.template files of the following folder : %s", input_folder)
     if one_file:
-        single_output_file = os.path.join(output_folder, "database_doc.md")
+        single_output_file = output
+        output_folder = os.path.dirname(output)
         # cleaning old output_file content
         Path.open(single_output_file, "w").close()
+    else:
+        output_folder=output
+        if not os.path.exists(output_folder):
+            os.makedirs(output_folder)
     for filename in os.listdir(input_folder):
         # Check if the file has a .template extension
         if filename.endswith(('.template','.db')):
@@ -116,11 +106,20 @@ def depict_folder(input_folder: "str", output_folder: "str", format: "str", fiel
                 output_file = filename.replace('.template',f'.{format}')
             if filename.endswith('.db'):
                 output_file = filename.replace('.db',f'.{format}')    
-            if not os.path.exists(output_folder):
-                os.makedirs(output_folder)
             output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
-            depict_file(file_path, output_path, format, fields, one_file)
+            depict_file(file_path, output_path, format, fields)
+            if one_file:
+                # reading current content of output_file
+                with Path.open(output_path) as file:
+                    db_doc = file.read()
+                # appending file content to single output_file
+                input_file_name = os.path.basename(file_path)
+                db_name = f"\r**{input_file_name}**\r \r"
+                with Path.open(single_output_file, "a") as file :
+                    file.write(db_name)
+                    file.write(db_doc)
+                os.remove(output_path)
 
 
 def main() -> None:
@@ -185,15 +184,20 @@ def main() -> None:
         if args.recursive:
             if not os.path.isdir(arg_input):
                 raise NotADirectoryError("-r option specified : input directory not found or is not a directory")
-            else:
-                depict_folder(arg_input, arg_output, args.format, args.fields, args.one_file)
+            if args.one_file :
+                if not os.path.isfile(arg_output):
+                    raise FileNotFoundError("--one-file option not specified : output must be a file")
+            elif os.path.isfile(arg_output):
+                raise NotADirectoryError("-r option specified without --one-file option : output must be a folder")
+            depict_folder(arg_input, arg_output, args.format, args.fields, args.one_file)
         else:
-            if args.one_file:
-                raise ValueError("--one-file option specifiec : this option can only be used with -r option")
             if not os.path.isfile(arg_input):
                 raise FileNotFoundError("-r option not specified : input file not found or is a directory")
-            else:
-                depict_file(arg_input, arg_output, args.format, args.fields, args.one_file)
+            if not os.path.isfile(arg_output):
+                raise FileNotFoundError("-r option not specified : output must be a file")
+            if args.one_file:
+                raise ValueError("--one-file option specified : this option can only be used with -r option")
+            depict_file(arg_input, arg_output, args.format, args.fields)
 
     except OSError:
         logging.exception()
