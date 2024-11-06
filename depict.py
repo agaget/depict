@@ -131,8 +131,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Script to serialize EPICS records to csv file",
     )
-    parser.add_argument("inputFile", help="Input file, EPICS format, or folder if -r option is specified")
-    parser.add_argument("outputFile", help="Output file, or folder if -r option is specified")
+    parser.add_argument("input", help="Input file, EPICS format. This argument must be a folder if -r option is specified")
+    parser.add_argument("output", help="Output file. This argument must be a folder if -r option is specified, but must be a file if -r and --one-file options are both specified")
     parser.add_argument(
         "-v",
         "--verbosity",
@@ -173,8 +173,8 @@ def main() -> None:
     )
 
     args = parser.parse_args()
-    arg_input = args.inputFile
-    arg_output = args.outputFile
+    arg_input = args.input
+    arg_output = args.output
 
     arg_debug = logging.WARNING if args.verbosity is None else args.verbosity * 10
 
