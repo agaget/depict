@@ -169,7 +169,7 @@ def main() -> None:
     parser.add_argument(
         "--one-file",
         action="store_true",
-        help="output is an single file (only use with --recursive)",
+        help="Used with --recursive option : output is a single file. When this option is specified, output argument must be a file.",
     )
 
     args = parser.parse_args()
