@@ -110,7 +110,7 @@ def depict_folder(input_folder: "str", output: "str", format: "str", fields: "li
             output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
             depict_file(file_path, output_path, format, fields)
-            # if one-file argument has been specifiec, the output of the previous depict_file function (output_path), is now written into signle_output_file
+            # if one-file argument has been specified, the output of the previous depict_file function (output_path), is now written into single_output_file
             if one_file:
                 logging.info("Appending content of %s into %s", output_path, single_output_file)
                 # reading current content of output_path
@@ -190,24 +190,22 @@ def main() -> None:
             if not os.path.isdir(arg_input):
                 raise NotADirectoryError("-r option specified : input directory not found or is not a directory")
             if args.one_file :
-                if not os.path.isfile(arg_output):
-                    raise FileNotFoundError("--one-file option not specified : output must be a file")
+                if os.path.isdir(arg_output):
+                    raise FileNotFoundError("--one-file option specified : output must be a file")
             elif os.path.isfile(arg_output):
                 raise NotADirectoryError("-r option specified without --one-file option : output must be a folder")
             depict_folder(arg_input, arg_output, args.format, args.fields, args.one_file)
         else:
             if not os.path.isfile(arg_input):
                 raise FileNotFoundError("-r option not specified : input file not found or is a directory")
-            if not os.path.isfile(arg_output):
-                raise FileNotFoundError("-r option not specified : output must be a file")
             if args.one_file:
                 raise ValueError("--one-file option specified : this option can only be used with -r option")
             depict_file(arg_input, arg_output, args.format, args.fields)
 
     except OSError:
-        logging.exception()
+        logging.exception("OSError")
     except epicsdb.DbParserError:
-        logging.exception()
+        logging.exception("Error while parsing EPICS database")
     finally:
         logging.info("Finish")
 
