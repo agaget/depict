@@ -92,14 +92,15 @@ def depict_folder(input_folder: "str", output: "str", format: "str", fields: "li
     if one_file:
         single_output_file = output
         output_folder = os.path.dirname(output)
-        # cleaning old output_file content
+        # cleaning old single_output_file content
         Path.open(single_output_file, "w").close()
     else:
         output_folder=output
         if not os.path.exists(output_folder):
+            logging.info("Creating %s", output_folder)
             os.makedirs(output_folder)
     for filename in os.listdir(input_folder):
-        # Check if the file has a .template extension
+        # Check if the file has a .template or .db extension
         if filename.endswith(('.template','.db')):
             file_path = os.path.join(input_folder, filename)
             if filename.endswith('.template'):
@@ -109,16 +110,20 @@ def depict_folder(input_folder: "str", output: "str", format: "str", fields: "li
             output_path = os.path.join(output_folder, output_file)
             logging.info("Using Depict on %s : output in %s", file_path, output_path)
             depict_file(file_path, output_path, format, fields)
+            # if one-file argument has been specifiec, the output of the previous depict_file function (output_path), is now written into signle_output_file
             if one_file:
-                # reading current content of output_file
+                logging.info("Appending content of %s into %s", output_path, single_output_file)
+                # reading current content of output_path
                 with Path.open(output_path) as file:
                     db_doc = file.read()
-                # appending file content to single output_file
+                # appending file content to single_output_file
                 input_file_name = os.path.basename(file_path)
                 db_name = f"\r**{input_file_name}**\r \r"
                 with Path.open(single_output_file, "a") as file :
                     file.write(db_name)
                     file.write(db_doc)
+                # removing output_path
+                logging.info("Removing %s", output_path)
                 os.remove(output_path)
 
 
