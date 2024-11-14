@@ -118,10 +118,14 @@ def depict_folder(input_folder: "str", output: "str", format: "str", fields: "li
                     db_doc = file.read()
                 # appending file content to single_output_file
                 input_file_name = os.path.basename(file_path)
-                db_name = f"\r**{input_file_name}**\r \r"
+                db_name = f"**{input_file_name}**"
                 with Path.open(single_output_file, "a") as file :
+                    logging.info("Writing db name %s into %s", db_name, single_output_file)
                     file.write(db_name)
+                    file.write(f"\n\n")
+                    logging.info("Writing db doc into %s", single_output_file)
                     file.write(db_doc)
+                    file.write(f"\n")
                 # removing output_path
                 logging.info("Removing %s", output_path)
                 os.remove(output_path)
