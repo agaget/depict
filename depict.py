@@ -11,9 +11,10 @@ import os
 from pathlib import Path
 
 from py_tree_sitter_epics import epicsdb
+from py_tree_sitter_epics.epicsdb import Record
 
 
-def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None:
+def print_in_format(pv: Record, fields: list[str], format_output: str) -> None:
     """Print and the selected fields, in the format defined in argument."""
     if format_output == "csv":
         separator = ";"
@@ -39,7 +40,7 @@ def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None
     logging.info("Print the following Record: %s", output)
     return output
 
-def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list") -> None:
+def depict_file(input_file: str, output_file: str, format: str, fields: list[str]) -> None:
     with Path.open(input_file) as file:
         code = file.read()
     record_parser = epicsdb.DbParser()
@@ -87,7 +88,7 @@ def depict_file(input_file: "str", output_file: "str", format: "str", fields: "l
             file.write(output)
     logging.info("Done")
 
-def depict_folder(input_folder: "str", output: "str", format: "str", fields: "list", one_file:"bool") -> None:
+def depict_folder(input_folder: str, output: str, format: str, fields: list[str], one_file: bool) -> None:
     logging.info("Print the *.template files of the following folder : %s", input_folder)
     if one_file:
         single_output_file = output
