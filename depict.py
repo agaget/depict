@@ -91,7 +91,7 @@ def depict_file(
         # reading current content of output_file
         with Path.open(output_file) as file:
             output = file.read()
-        output = output.replace("$", "\$")
+        output = output.replace("$", "\\$")
         # rewriting the file with modified content
         with Path.open(output_file, "w") as file:
             file.write(output)
