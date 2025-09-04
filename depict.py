@@ -14,6 +14,8 @@ from pathlib import Path
 import click
 from py_tree_sitter_epics import epicsdb
 from py_tree_sitter_epics.epicsdb import Record
+from rich.logging import RichHandler
+import rich.traceback
 
 
 class Format(enum.Enum):
@@ -34,12 +36,14 @@ def _dump_csv(output, pvs: list[Record], field_names: list[str]) -> None:
     writer.writerow(["Name", "Type", *field_names, "Description"])
     for pv in pvs:
         field_values = _get_fields(pv, field_names)
-        writer.writerow([
-            pv.record_name,
-            pv.record_type,
-            *field_values,
-            pv.description,
-        ])
+        writer.writerow(
+            [
+                pv.record_name,
+                pv.record_type,
+                *field_values,
+                pv.description,
+            ]
+        )
 
 
 def print_in_format(pv: Record, fields: list[str], format: Format) -> None:
@@ -178,21 +182,19 @@ def depict(
 
     If OUTPUT isn't specified, output the content to the terminal.
     """
+    rich.traceback.install()
+
     arg_debug = logging.WARNING - (verbose * 10)
     fields = field
 
-    logging.basicConfig(level=arg_debug)
+    logging.basicConfig(
+        level=arg_debug,
+        handlers=[RichHandler(rich_tracebacks=True, show_time=False)],
+    )
 
     # TODO: recursive and one-file ignored
 
-    try:
-        depict_file(input, output, format, fields)
-    except OSError:
-        logging.exception("OSError")
-    except epicsdb.DbParserError:
-        logging.exception("Error while parsing EPICS database")
-    finally:
-        logging.info("Finish")
+    depict_file(input, output, format, fields)
 
 
 if __name__ == "__main__":
