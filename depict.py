@@ -6,6 +6,7 @@ This module provides Records name, type, unit and description in:
 - CSV format
 """
 
+import csv
 import enum
 import logging
 from pathlib import Path
@@ -20,14 +21,30 @@ class Format(enum.Enum):
     MD = enum.auto()
 
 
+def _get_fields(pv: Record, field_names: list[str]) -> list[str]:
+    if not field_names:
+        return []
+
+    pv_fields = dict(pv.fields)
+    return [pv_fields[field_name] for field_name in field_names]
+
+
+def _dump_csv(output, pvs: list[Record], field_names: list[str]) -> None:
+    writer = csv.writer(output, delimiter=";")
+    writer.writerow(["Name", "Type", *field_names, "Description"])
+    for pv in pvs:
+        field_values = _get_fields(pv, field_names)
+        writer.writerow([
+            pv.record_name,
+            pv.record_type,
+            *field_values,
+            pv.description,
+        ])
+
+
 def print_in_format(pv: Record, fields: list[str], format: Format) -> None:
     """Print and the selected fields, in the format defined in argument."""
-    match format:
-        case Format.CSV:
-            separator = ";"
-        case Format.MD:
-            separator = "|"
-
+    separator = "|"
     output_field = ""
     for field in fields:
         for pv_field, value in pv.fields:
@@ -58,6 +75,10 @@ def depict_file(
     record_parser = epicsdb.DbParser()
     record_parser.parse(input.read())
     record_list = record_parser.build_records_list()
+
+    if format == Format.CSV:
+        _dump_csv(output, record_list, fields)
+        return
 
     if format == Format.MD:
         logging.info("md format")
