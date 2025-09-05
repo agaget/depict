@@ -9,6 +9,7 @@ This module provides Records name, type, unit and description in:
 import csv
 import enum
 import logging
+import os
 import re
 from abc import ABCMeta, abstractmethod
 from collections.abc import Generator
@@ -145,10 +146,10 @@ def _record_row(record: Record, field_names: list[str]) -> list[str]:
 
 
 def _find_db_files(root_dir: Path) -> Generator[tuple[Path, str], None, None]:
-    for root, _, files in root_dir.walk():
-        for file in files:
-            if file.endswith((".template", ".db")):
-                yield root, file
+    for root, _, filenames in os.walk(root_dir):
+        for filename in filenames:
+            if filename.endswith((".template", ".db")):
+                yield Path(root), filename
 
 
 def _process_dir(
