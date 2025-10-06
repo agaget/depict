@@ -5,214 +5,292 @@ This module provides Records name, type, unit and description in:
 - Markdown
 - CSV format
 """
-import argparse
+
+import csv
+import enum
 import logging
 import os
+import re
+from abc import ABCMeta, abstractmethod
+from collections.abc import Generator
+from contextlib import contextmanager
 from pathlib import Path
+from typing import Self, TextIO, cast
 
+import click
+import rich.box
+import rich.traceback
 from py_tree_sitter_epics import epicsdb
+from py_tree_sitter_epics.epicsdb import Record
+from rich.console import Console
+from rich.logging import RichHandler
+from rich.table import Table
 
 
-def print_in_format(pv: "Record", fields: "tuple", format_output: "str") -> None:
-    """Print and the selected fields, in the format defined in argument."""
-    if format_output == "csv":
-        separator = ";"
-    elif format_output == "md":
-        separator = "|"
-    output_field = ""
-    for field in fields:
-        for pv_field, value in pv.fields:
-            if field == pv_field:
-                output_field += value
-        output_field += separator
-    output = (
-        separator
-        + " "
-        + pv.record_name
-        + separator
-        + pv.record_type
-        + separator
-        + output_field
-        + pv.description
-        + separator
-    )
-    logging.info("Print the following Record: %s", output)
-    return output
+class WriterBase(metaclass=ABCMeta):
+    """Base class for writers."""
 
-def depict_file(input_file: "str", output_file: "str", format: "str", fields: "list") -> None:
-    with Path.open(input_file) as file:
-        code = file.read()
-    record_parser = epicsdb.DbParser()
-    record_parser.parse(code)
-    record_list = record_parser.build_records_list()
+    @abstractmethod
+    def __init__(self, output: TextIO, field_names: list[str]) -> None:
+        """Initialize a writer for the given format."""
 
-    # cleaning old output_file content
-    Path.open(output_file, "w").close()
+    def add_records_from_file(self, input: TextIO) -> None:
+        """Add all records from the given DB or template file."""
+        record_parser = epicsdb.DbParser()
+        record_parser.parse(input.read())
+        for record in record_parser.build_records_list():
+            self.add_record(record)
 
-    # appending new lines to output_file
-    with Path.open(output_file, "a") as file :
-        if format == "md":
-            logging.info("md format")
-            if fields != []:
-                fields_header=' | '.join(fields)
-                fields_header_separator=""
-                for i in range (len(fields)):
-                    fields_header_separator=''.join([fields_header_separator,' :---|'])
-                output_str = f"""| Name | Type | {fields_header} | Description |
-| :--------------- | :---------| {fields_header_separator} :-----|
-"""
-            else:
-                output_str = """| Name | Type | Description |
-| :--------------- | :---------| :-----|
-"""
+    @abstractmethod
+    def add_record(self, record: Record) -> None:
+        """Add a given record to the output file."""
 
-            file.write(output_str)
+    @abstractmethod
+    def finalize(self) -> None:
+        """Finish writing to the output file."""
 
-        field_list = fields
-        for record_obj in record_list:
-            output_str = print_in_format(record_obj, field_list, format) + "\n"
 
-            logging.info(output_str)
-            file.write(output_str)
-    
-    # rewriting files but escaping dollar characters by preceeding them with backslash
-    if format == "md":
-        logging.info("Escaping $ in output file")
-        # reading current content of output_file
-        with Path.open(output_file) as file:
-            output = file.read()
-        output = output.replace("$","\$")
-        # rewriting the file with modified content
-        with Path.open(output_file,"w") as file:
-            file.write(output)
-    logging.info("Done")
+class CSVWriter(WriterBase):
+    """Writer for the CSV format."""
 
-def depict_folder(input_folder: "str", output: "str", format: "str", fields: "list", one_file:"bool") -> None:
-    logging.info("Print the *.template files of the following folder : %s", input_folder)
+    def __init__(self, output: TextIO, field_names: list[str]) -> None:
+        self.field_names = field_names
+        self.writer = csv.writer(output, delimiter=";")
+        self.writer.writerow(["Name", "Type", *field_names, "Description"])
+
+    def add_record(self, record: Record) -> None:
+        self.writer.writerow(_record_row(record, self.field_names))
+
+    def finalize(self) -> None:
+        pass
+
+
+def _escape_markdown(inp: str) -> str:
+    r"""Escape \, $, | for markdown tables."""
+    return re.sub(r"([\\$|])", r"\\\1", inp)
+
+
+class MarkdownWriter(WriterBase):
+    """Writer for the Markdown format."""
+
+    def __init__(self, output: TextIO, field_names: list[str]) -> None:
+        self.field_names = field_names
+        self.console = Console(file=output, markup=False)
+        self.table = Table(
+            "Name",
+            "Type",
+            *field_names,
+            "Description",
+            box=rich.box.MARKDOWN,
+        )
+
+    def add_record(self, record: Record) -> None:
+        self.table.add_row(
+            *[_escape_markdown(inp) for inp in _record_row(record, self.field_names)],
+        )
+
+    def finalize(self) -> None:
+        self.console.print(self.table)
+
+
+class Format(enum.Enum):
+    """Supported output formats for Depict."""
+
+    CSV = enum.auto()
+    MD = enum.auto()
+
+    def extension(self) -> str:
+        """Return the file extension that corresponds to the given format."""
+        match self:
+            case Format.CSV:
+                return ".csv"
+            case Format.MD:
+                return ".md"
+
+    @classmethod
+    def names(cls) -> list[str]:
+        """Return a list of support format, for command-line parsing."""
+        return [format.lower() for format in cls.__members__]
+
+    @classmethod
+    def from_name(cls, name: str) -> Self:
+        """Convert a format name to an enum value."""
+        return cls[name.upper()]
+
+
+@contextmanager
+def _writer(format: Format, *args, **kwargs) -> Generator[WriterBase, None, None]:
+    """Get a writer for the given format.
+
+    To be used with Python's "with" expression.
+    """
+    match format:
+        case Format.CSV:
+            writer = CSVWriter(*args, **kwargs)
+        case Format.MD:
+            writer = MarkdownWriter(*args, **kwargs)
+    yield writer
+    writer.finalize()
+
+
+def _record_row(record: Record, field_names: list[str]) -> list[str]:
+    pv_fields_list = cast("list[tuple[str, str]]", record.fields)
+    pv_fields: dict[str, str] = dict(pv_fields_list)
+    field_values = [pv_fields.get(field_name, "") for field_name in field_names]
+    return [
+        record.record_name,
+        record.record_type,
+        *field_values,
+        record.description,
+    ]
+
+
+def _find_db_files(root_dir: Path) -> Generator[tuple[Path, str], None, None]:
+    for root, _, filenames in os.walk(root_dir):
+        for filename in filenames:
+            if filename.endswith((".template", ".db")):
+                yield Path(root), filename
+
+
+def _process_dir(
+    input_path: Path,
+    output_path: Path,
+    format: Format,
+    field_names: list[str],
+    one_file: bool,
+) -> None:
+    input_option = click.Path(exists=True, file_okay=False, path_type=Path)
+
+    if output_path == "-" and not one_file:
+        msg = "OUTPUT directory must be given when --recursive and not --one-file."
+        raise click.UsageError(msg)
+
     if one_file:
-        single_output_file = output
-        output_folder = os.path.dirname(output)
-        # cleaning old single_output_file content
-        Path.open(single_output_file, "w").close()
+        output_option = click.File("w")
+
+        with (
+            input_option(input_path) as input_dir,
+            output_option(output_path) as output,
+        ):
+            for file_dir, filename in _find_db_files(input_dir):
+                file = file_dir / filename
+                with (
+                    file.open("r") as input,
+                    _writer(format, output, field_names) as writer,
+                ):
+                    output.write(f"**{file}**\n")
+                    writer.add_records_from_file(input)
     else:
-        output_folder=output
-        if not os.path.exists(output_folder):
-            logging.info("Creating %s", output_folder)
-            os.makedirs(output_folder)
-    for filename in os.listdir(input_folder):
-        # Check if the file has a .template or .db extension
-        if filename.endswith(('.template','.db')):
-            file_path = os.path.join(input_folder, filename)
-            if filename.endswith('.template'):
-                output_file = filename.replace('.template',f'.{format}')
-            if filename.endswith('.db'):
-                output_file = filename.replace('.db',f'.{format}')    
-            output_path = os.path.join(output_folder, output_file)
-            logging.info("Using Depict on %s : output in %s", file_path, output_path)
-            depict_file(file_path, output_path, format, fields)
-            # if one-file argument has been specified, the output of the previous depict_file function (output_path), is now written into single_output_file
-            if one_file:
-                logging.info("Appending content of %s into %s", output_path, single_output_file)
-                # reading current content of output_path
-                with Path.open(output_path) as file:
-                    db_doc = file.read()
-                # appending file content to single_output_file
-                input_file_name = os.path.basename(file_path)
-                db_name = f"**{input_file_name}**"
-                with Path.open(single_output_file, "a") as file :
-                    logging.info("Writing db name %s into %s", db_name, single_output_file)
-                    file.write(db_name)
-                    file.write(f"\n\n")
-                    logging.info("Writing db doc into %s", single_output_file)
-                    file.write(db_doc)
-                    file.write(f"\n")
-                # removing output_path
-                logging.info("Removing %s", output_path)
-                os.remove(output_path)
+        output_option = click.Path(
+            exists=True,
+            file_okay=False,
+            allow_dash=False,
+            dir_okay=True,
+            writable=True,
+            path_type=Path,
+        )
+
+        with (
+            input_option(input_path) as input_dir,
+            output_option(output_path) as output_dir,
+        ):
+            for file_dir, filename in _find_db_files(input_dir):
+                (output_dir / file_dir).mkdir(parents=True, exist_ok=True)
+                with (
+                    (file_dir / filename).open("r") as input,
+                    (output_dir / file_dir / filename)
+                    .with_suffix(format.extension())
+                    .open("w") as output,
+                ):
+                    _process_file(input, output, format, field_names)
 
 
-def main() -> None:
-    """Program's main entry point."""
-    #### Parser Argument declaration
-    parser = argparse.ArgumentParser(
-        prog="Depict", description="Document EPICs daTabase",
+def _process_file(
+    input: TextIO,
+    output: TextIO,
+    format: Format,
+    field_names: list[str],
+) -> None:
+    with _writer(format, output, field_names) as writer:
+        writer.add_records_from_file(input)
+
+
+@click.command()
+@click.option(
+    "-v",
+    "--verbose",
+    count=True,
+    help="Increase verbosity, can be specified up to 5 times",
+)
+@click.option(
+    "-f",
+    "--format",
+    type=click.Choice(Format.names(), case_sensitive=False),
+    help="""Output format""",
+)
+@click.option(
+    "-r",
+    "--recursive",
+    is_flag=True,
+    help="""Recursively use depict on all .template files found in the input folder.
+
+    New files are created in the output folder
+    and have the same name as the .template files but with .md or .csv extension,
+    depending on the chosen format.
+    """,
+)
+@click.option(
+    "--one-file",
+    is_flag=True,
+    help="""With --recursive, output is a single file.
+    When this option is specified, OUTPUT must be a file.
+    """,
+)
+@click.option(
+    "--field",
+    multiple=True,
+    help="Record field to include. Can be specified several times.",
+)
+@click.argument("input")
+@click.argument("output", default="-")
+@click.version_option()
+def depict(  # noqa: PLR0913
+    verbose: int,
+    format: str,
+    recursive: bool,
+    one_file: bool,
+    field: list[str],
+    input: Path,
+    output: Path,
+) -> None:
+    """DEPICT: Document EPICs daTabase.
+
+    Serialize EPICS records from INPUT to a csv or markdown table file OUTPUT.
+    INPUT must be an EPICS database file.
+
+    If --recursive is specified, INPUT must be a directory instead.
+    If --recursive is specified, but not --one-file, OUTPUT must be a directory
+    and must be specified.
+
+    If OUTPUT isn't specified, output the content to the terminal.
+    """
+    rich.traceback.install()
+
+    arg_debug = logging.WARNING - (verbose * 10)
+    fields = field
+
+    logging.basicConfig(
+        level=arg_debug,
+        handlers=[RichHandler(rich_tracebacks=True, show_time=False)],
     )
-    parser = argparse.ArgumentParser(
-        description="Script to serialize EPICS records to csv file",
-    )
-    parser.add_argument("input", help="Input file, EPICS format. This argument must be a folder if -r option is specified")
-    parser.add_argument("output", help="Output file. This argument must be a folder if -r option is specified, but must be a file if -r and --one-file options are both specified")
-    parser.add_argument(
-        "-v",
-        "--verbosity",
-        type=int,
-        choices=[0, 1, 2, 3, 4, 5],
-        help="""
-    decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2 (Info), 1 (Debug)
-    """,  # noqa: E501
-    )
 
-    parser.add_argument(
-        "-f",
-        "--format",
-        choices=["csv", "md"],
-        default="csv",
-        help="Output format. csv or md. For md, '$' in the output file are escaped by preceeding them with '\\'",
-    )
+    if recursive:
+        _process_dir(input, output, Format.from_name(format), fields, one_file)
+        return
 
-    parser.add_argument(
-        "-r",
-        "--recursive",
-        action="store_true",
-        help="Recursively use depict on all .template files found in the input folder. New files are created in the output folder and have the same name as the .template files but with .md or .csv extension, depending on the chosen format",
-    )
-
-    parser.add_argument(
-        "--fields",
-        nargs="*",
-        type=str,
-        default=[],
-        help="list of record fields to be included. Needs to be placed AFTER positional arguments",
-    )
-
-    parser.add_argument(
-        "--one-file",
-        action="store_true",
-        help="Used with --recursive option : output is a single file. When this option is specified, output argument must be a file.",
-    )
-
-    args = parser.parse_args()
-    arg_input = args.input
-    arg_output = args.output
-
-    arg_debug = logging.WARNING if args.verbosity is None else args.verbosity * 10
-
-    logging.basicConfig(level=arg_debug)
-
-    try:
-        if args.recursive:
-            if not os.path.isdir(arg_input):
-                raise NotADirectoryError("-r option specified : input directory not found or is not a directory")
-            if args.one_file :
-                if os.path.isdir(arg_output):
-                    raise FileNotFoundError("--one-file option specified : output must be a file")
-            elif os.path.isfile(arg_output):
-                raise NotADirectoryError("-r option specified without --one-file option : output must be a folder")
-            depict_folder(arg_input, arg_output, args.format, args.fields, args.one_file)
-        else:
-            if not os.path.isfile(arg_input):
-                raise FileNotFoundError("-r option not specified : input file not found or is a directory")
-            if args.one_file:
-                raise ValueError("--one-file option specified : this option can only be used with -r option")
-            depict_file(arg_input, arg_output, args.format, args.fields)
-
-    except OSError:
-        logging.exception("OSError")
-    except epicsdb.DbParserError:
-        logging.exception("Error while parsing EPICS database")
-    finally:
-        logging.info("Finish")
+    with click.File("r")(input) as inp, click.File("w")(output) as out:
+        _process_file(inp, out, Format.from_name(format), fields)
 
 
 if __name__ == "__main__":
-    main()
+    depict()

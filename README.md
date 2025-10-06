@@ -2,12 +2,13 @@
 ## Description
 Script to extract records, their name, type and an eventual description put in comment above and format them into a csv  file or markdown file. If no comments is found above the PV the field DESC is used .   
 
-Any record field can be added to the output file thanks to the `--fields` argument.
+Any record field can be added to the output file thanks to the `--field` argument.
 
 An option exists to apply the Depict script to all `.db` and `.template` files located a given folder.
 
 Input file
-``` 
+
+```
 #HEADER of my file
 
 #Description of my record
@@ -30,34 +31,39 @@ record(ao, "$(PREFIX):myName2") {
         field(LEN,"1024")
         field(EGU,A)
 }
-``` 
+```
 
 Output file in CSV
-``` 
-; $(PREFIX):myName;ao;mV; test Description of my record ;
-; $(PREFIX):myName2;ao;A;Description of my 2nd record ;
-; $(PREFIX):myName3;ao;A;desc of 3rd pv;
-``` 
+
+```csv
+Name;Type;EGU;Description
+$(PREFIX):myName;ao;mV;Description of my record
+$(PREFIX):myName2;ao;A;Description of my 2nd record
+$(PREFIX):myName3;ao;A;desc of 3rd pv
+```
+
 Or in Markdown
-``` 
-| Name  | Type| EGU | Description |
-| :--------------- | :---------| :-----| :-----|
-| $(PREFIX):myName|ao|mV| test Description of my record |
-| $(PREFIX):myName2|ao|A|Description of my 2nd record |
-| $(PREFIX):myName3|ao|A|desc of 3rd pv|
-``` 
+
+```markdown
+| Name               | Type | EGU | Description                   |
+|--------------------|------|-----|-------------------------------|
+| \$(PREFIX):myName  | ao   | mV  | Description of my record      |
+| \$(PREFIX):myName2 | ao   | A   | Description of my 2nd record  |
+| \$(PREFIX):myName3 | ao   | A   | desc of 3rd pv                |
+```
+
 equivalent to
 
-| Name  | Type| EGU | Description |
-| :--------------- | :---------| :-----| :-----|
-| $(PREFIX):myName|ao|mV| test Description of my record |
-| $(PREFIX):myName2|ao|A|Description of my 2nd record |
-| $(PREFIX):myName3|ao|A|desc of 3rd pv|
+| Name               | Type | EGU | Description                   |
+|--------------------|------|-----|-------------------------------|
+| \$(PREFIX):myName  | ao   | mV  | Description of my record      |
+| \$(PREFIX):myName2 | ao   | A   | Description of my 2nd record  |
+| \$(PREFIX):myName3 | ao   | A   | desc of 3rd pv                |
 
 ## Build using Poetry
 
 First, install Poetry.
-Refer to the [Poetry](https://duckduckgo.com) for instructions.
+Refer to the [Poetry](https://python-poetry.org/) for instructions.
 
 To build the project,
 you can run:
@@ -77,43 +83,48 @@ poetry run depict -f md misc/example.template /tmp/yeah.md
 poetry run depict -f md -r misc/example_folder /tmp/depict_example
 ```
 
-:warning: : `--fields` must be placed at the end of the command 
 ```bash
-poetry run depict -f md -r misc/example_folder /tmp/depict_example --fields EGU DRVL DRVH
+poetry run depict -f md -r \
+    misc/example_folder /tmp/depict_example \
+    --field EGU --field DRVL --field DRVH
 ```
 
-:warning: : `--fields` must be placed at the end of the command 
 ```bash
-poetry run depict -f md -r --one-file misc/example_folder /tmp/depict_example/output.md --fields EGU DRVL DRVH
+poetry run depict -f md -r --one-file \
+    misc/example_folder /tmp/depict_example/output.md \
+    --field EGU --field DRVL --field DRVH
 ```
 
 ## Usage
+
+```
+Usage: depict [OPTIONS] INPUT [OUTPUT]
+
+  DEPICT: Document EPICs daTabase.
+
+  Serialize EPICS records from INPUT to a csv or markdown table file OUTPUT.
+  INPUT must be an EPICS database file.
+
+  If --recursive is specified, INPUT must be a directory instead. If
+  --recursive is specified, but not --one-file, OUTPUT must be a directory and
+  must be specified.
+
+  If OUTPUT isn't specified, output the content to the terminal.
+
+Options:
+  -v, --verbose          Increase verbosity, can be specified up to 5 times
+  -f, --format [csv|md]  Output format. For md, '$' in the output file are
+                         escaped by prefixing them with '\'
+  -r, --recursive        Recursively use depict on all .template files found
+                         in the input folder.
+
+                         New files are created in the output folder and have
+                         the same name as the .template files but with .md or
+                         .csv extension, depending on the chosen format.
+  --one-file             With --recursive, output is a single file. When this
+                         option is specified, OUTPUT must be a file.
+  --field TEXT           Record field to include. Can be specified several
+                         times.
+  --version              Show the version and exit.
+  --help                 Show this message and exit.
  ```
-usage: depict.py [-h] [-v {0,1,2,3,4,5}] [-f {csv,md}] [-r] [--fields [FIELDS ...]] [--one-file]
-                 input output
-
-Script to serialize EPICS records to csv file
-
-positional arguments:
-  input                 Input file, EPICS format. This argument must be a folder if -r option is
-                        specified
-  output                Output file. This argument must be a folder if -r option is specified, but must
-                        be a file if -r and --one-file options are both specified
-
-options:
-  -h, --help            show this help message and exit
-  -v {0,1,2,3,4,5}, --verbosity {0,1,2,3,4,5}
-                        decrease output verbosity. 5 (Critical), 4 (Error), 3 (Warning, default), 2
-                        (Info), 1 (Debug)
-  -f {csv,md}, --format {csv,md}
-                        Output format. csv or md. For md, '$' in the output file are escaped by
-                        preceeding them with '\'
-  -r, --recursive       Recursively use depict on all .template files found in the input folder. New
-                        files are created in the output folder and have the same name as the .template
-                        files but with .md or .csv extension, depending on the chosen format
-  --fields [FIELDS ...]
-                        list of record fields to be included. Needs to be placed AFTER positional
-                        arguments
-  --one-file            Used with --recursive option : output is a single file. When this option is
-                        specified, output argument must be a file.
- ``` 
