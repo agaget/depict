@@ -115,7 +115,10 @@ class Format(enum.Enum):
     @classmethod
     def from_name(cls, name: str) -> Self:
         """Convert a format name to an enum value."""
-        return cls[name.upper()]
+        if name is None:
+            return ""
+        else:
+            return cls[name.upper()]
 
 
 @contextmanager
