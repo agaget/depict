@@ -230,6 +230,7 @@ def _process_file(
     "--format",
     type=click.Choice(Format.names(), case_sensitive=False),
     help="""Output format""",
+    default="md",
 )
 @click.option(
     "-r",
